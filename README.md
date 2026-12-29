@@ -1,32 +1,34 @@
 # ByotSales
 
-Análisis de ventas y reportes comerciales, desarrollado por [OrionByot](https://github.com/OrionByot).
+Aplicación libre de análisis de ventas y reportes comerciales, desarrollada por [OrionByot](https://github.com/OrionByot).
 
-## Aviso sobre v2.10.0
+## Descargas para Windows
 
-La conexión automática de Oechsle puede rechazar reportes al validar el proveedor. La importación manual permanece disponible; estamos preparando la corrección para la próxima versión.
+Consulta las [versiones publicadas](https://github.com/OrionByot/ByotSales/releases). Windows 10/11 de 64 bits está disponible. Windows 7, ordenadores de 32 bits, Linux y Android requieren compilaciones y validación propias.
 
-## Descargar
+**Aviso:** v2.10.0 tiene un error conocido al confirmar el proveedor en la conexión automática de Oechsle. La carga manual permanece disponible. El código fuente de la corrección v2.10.1 está en preparación para su compilación y publicación.
 
-**[Instalador para Windows 10/11 de 64 bits (265 KB)](https://github.com/OrionByot/ByotSales/releases/download/v2.10.0/ByotSales-Setup-x64.exe)** — recomendado. Descarga y verifica las dependencias automáticamente.
+## Funciones
 
-[Instalador sin conexión (62,1 MB)](https://github.com/OrionByot/ByotSales/releases/download/v2.10.0/ByotSales-Setup-x64-Offline.exe) · [Versiones y sumas de verificación](https://github.com/OrionByot/ByotSales/releases)
+- Registro independiente de marcas y módulos, con logos personalizados.
+- Importación manual de reportes y conexión automática compatible con Oechsle.
+- Análisis de ventas, precios, unidades, tiendas y modelos con filtros interactivos.
+- Exportación HTML para escritorio y móvil.
+- Instalador con verificación de integridad y datos conservados al actualizar.
 
-| Plataforma | Estado |
-|---|---|
-| Windows 10/11 (64 bits) | Disponible: v2.10.0 |
-| Windows 7 / 32 bits | Pendiente de validación |
-| Linux | Pendiente de validación |
-| Android | Pendiente de validación |
+## Código fuente y compilación
 
-## Configura tu negocio
+- `Sistema/`: aplicación y recursos neutros.
+- `installer/windows-x64/`: fuentes del instalador, iniciador y desinstalador.
+- `scripts/`: descarga de dependencias y pruebas aisladas.
+- [Instrucciones de compilación de Windows](WINDOWS-BUILD.md).
+- [Dependencias de terceros](DEPENDENCIAS.md).
 
-- Registra tu primera marca o módulo al iniciar.
-- Añade más marcas con logotipos personalizados y fuentes de reportes diferentes.
-- Importa archivos manualmente o conecta Oechsle para descargas automáticas con tu propia cuenta.
-- Analiza ventas, tiendas, productos y periodos con filtros interactivos.
-- Exporta reportes interactivos para escritorio y móvil.
+El código fuente se publica bajo [GNU General Public License v3.0 (GPL-3.0-only)](LICENSE). Copyright (c) 2026 OrionByot. Las dependencias de terceros conservan sus licencias originales. La primera distribución v2.10.0 antecede esta publicación del código; el flujo de construcción corresponde a v2.10.1.
 
-El instalador conserva los datos al actualizar. Los datos y credenciales son locales a cada instalación. Este repositorio público no contiene información comercial privada.
+## Privacidad y firma de código
 
-**Nota:** Los ejecutables propios todavía no están firmados digitalmente. Verifica sus sumas SHA-256 desde la página de la versión. Las dependencias incluidas proceden de fuentes oficiales verificadas.
+- [Política de privacidad](PRIVACY.md). Los datos, credenciales y logos de empresas no son parte del repositorio.
+- [Code signing policy](CODE_SIGNING.md). La firma pública todavía está pendiente de aprobación; consulta las sumas SHA-256 de cada versión.
+
+Si encuentras un error, abre un issue sin adjuntar credenciales, datos comerciales o archivos privados.

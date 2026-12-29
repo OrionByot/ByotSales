@@ -1,0 +1,98 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><title>ByotSales · Comparación de periodos</title>
+<style>body{font:15px system-ui;background:#111827;color:#edf4ff;margin:0;padding:24px}main{max-width:1400px;margin:auto}h1{margin:0 0 8px}button,select{font:inherit;padding:9px;border-radius:6px;border:1px solid #64748b;background:#243349;color:inherit;cursor:pointer}header,.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:18px 0}header button{margin-left:auto}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.card,section{background:#1c2738;border:1px solid #3c4c63;border-radius:10px;padding:18px;margin-bottom:16px}.card strong{font-size:24px}p{line-height:1.5}.note{color:#b5c5da}.blue{color:#79b4ff}.gray{color:#a6b5c9}svg{width:100%;height:auto;min-height:240px}svg text{fill:currentColor;font:13px system-ui}svg circle,svg rect{cursor:pointer}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:10px;text-align:right;border-bottom:1px solid #3c4c63}th:first-child,td:first-child{text-align:left}.table{overflow:auto;max-height:440px}#detail{white-space:pre-line;min-height:42px;border-left:3px solid #79b4ff;padding:10px}.light{background:#f3f5f9;color:#17315b}.light section,.light .card{background:white}.light button,.light select{background:#edf2f8}label{display:inline-flex;gap:8px;align-items:center}@media(max-width:600px){body{padding:12px}.card strong{font-size:20px}}body[data-layout=movil]{padding:12px}body[data-layout=movil] main{max-width:520px}body[data-layout=movil] .cards{grid-template-columns:minmax(0,1fr);gap:8px}body[data-layout=movil] section{padding:12px}body[data-layout=movil] .controls>label{width:100%;justify-content:space-between}body[data-layout=movil] button,body[data-layout=movil] select{min-height:44px;font-size:16px}body[data-layout=movil] .table{max-height:none}body[data-layout=movil] .table table,body[data-layout=movil] .table tbody,body[data-layout=movil] .table tr,body[data-layout=movil] .table td{display:block}body[data-layout=movil] .table thead{display:none}body[data-layout=movil] .table tr{border:1px solid #64748b;padding:10px;border-radius:8px;margin:8px 0}body[data-layout=movil] .table td{text-align:right;white-space:normal;padding:7px;display:flex;gap:14px;justify-content:space-between}body[data-layout=movil] .table td:before{content:attr(data-label);text-align:left;font-weight:600}body[data-layout=movil] svg{min-height:0}.mobile-rank-row{padding:10px 0;border-bottom:1px solid #64748b}.mobile-rank-row p{margin:5px 0}.mobile-rank-bar{height:8px;border-radius:2px}
+#ranking{overflow:auto;max-height:370px;overscroll-behavior:contain;scrollbar-width:thin}.rank-entry{border:1px solid transparent;padding:8px 4px;border-radius:6px;min-width:0;cursor:pointer}.rank-entry[aria-pressed=true]{border:2px solid #d7a51d}.rank-heading{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.rank-bar{height:8px;border-radius:2px;background:#39455b;position:relative;overflow:hidden;margin:4px 0}.rank-bar span{display:block;position:absolute;height:100%;border-radius:2px}.rank-caption{font-size:12px}.rank-entry p{margin:5px 0}.rank-entry:focus-visible{outline:2px solid #79b4ff}@media(max-width:600px){#ranking{max-height:310px}.rank-heading{font-size:14px}}@media print{#ranking{max-height:none;overflow:visible}}#ranking.scroll-gated{overflow-y:hidden;overscroll-behavior:auto;scrollbar-gutter:stable;touch-action:pan-y}#ranking.scroll-active{overflow-y:auto;overscroll-behavior:contain}.rank-active-card{outline:2px solid #22cfe8;outline-offset:2px}#ranking.store-all{display:grid;grid-template-columns:repeat(var(--stores,1),minmax(0,1fr));overflow:visible;max-height:none;gap:5px}#ranking.store-all .rank-entry{padding:8px 5px;background:#34425925;overflow-wrap:anywhere}#ranking.store-all .rank-heading{font-size:12px}@media(max-width:1100px){#ranking.store-all{grid-template-columns:repeat(auto-fit,minmax(115px,1fr))}}@media(max-width:550px){#ranking.store-all{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(hover:none) and (pointer:coarse){#ranking.scroll-gated,#ranking.scroll-active{overflow-y:auto;overscroll-behavior:auto}}@media print{#ranking.scroll-gated,#ranking.scroll-active{overflow:visible;max-height:none}}</style>
+<main><header><div><h1>ByotSales</h1><span>Comparación de periodos · ByotSales</span></div><button id="theme">Cambiar tema</button></header><div id="ranges" class="cards"></div><p id="note" class="note"></p><p id="filters" class="note"></p><div class="cards" id="cards"></div><p id="growth"></p><div class="controls"><button id="csv">Exportar comparación CSV</button></div><section><div class="controls"><h2>Evolución de ambos periodos</h2><label>Métrica de evolución<select id="metric"><option value="sales">Ventas (S/)</option><option value="units">Unidades</option><option value="price">Precio promedio</option></select></label></div><p><span class="blue">━ Periodo a comparar</span> · <span class="gray">┄ Periodo base</span></p><svg id="trend" viewBox="0 0 1100 310" role="img" aria-label="Evolución de ambos periodos"></svg><div id="detail">Toca los puntos para consultar sus fechas reales y valores.</div></section><section><div class="controls"><h2 id="rankingTitle">Ranking</h2><label>Grupo<select id="group"></select></label><label>Métrica del ranking<select id="rankMetric"><option value="sales">Ventas (S/)</option><option value="units">Unidades</option><option value="price">Precio promedio</option></select></label></div><div id="ranking" role="region" tabindex="0" aria-label="Ranking de ambos periodos con desplazamiento interno"></div></section><section><h2>Detalle de la curva</h2><div class="table"><table><thead><tr><th>Posición</th><th>Fechas a comparar</th><th>Valor</th><th>Fechas base</th><th>Valor base</th></tr></thead><tbody id="rows"></tbody></table></div></section><section><h2>Ranking completo</h2><div class="table"><table><thead><tr><th>Grupo</th><th>Comparar</th><th>Base</th><th>Variación</th></tr></thead><tbody id="rankRows"></tbody></table></div></section><p class="note">Copia de los rangos, escala y filtros del programa al exportar. Cambia la métrica y explora todos los rankings sin internet. Para consultar otros periodos o filtros, aplícalos en el programa y vuelve a exportar. Los datos faltantes no se convierten en cero.</p></main>
+<script id="data" type="application/json">__COMPARACION_DATA__</script><script>
+const D=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id),ns='http://www.w3.org/2000/svg';
+document.body.dataset.layout=D.layout||'escritorio';document.querySelector('h1').textContent=D.brand||'ByotSales';const isMobile=D.layout==='movil';const fmt=n=>n==null?'—':Number(n).toLocaleString('es-PE',{maximumFractionDigits:2}),money=n=>n==null?'—':'S/ '+fmt(n),pct=n=>n==null?'—':(n>=0?'+':'')+fmt(n*100)+'%';
+function node(tag,attrs={},text=''){let e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);e.textContent=text;return e}
+function text(parent,x,y,value,attrs={}){parent.append(node('text',{x,y,...attrs},value))}
+function html(parent,tag,text,cls=''){let e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e}
+let r=D.ranges,k=D.kpis;for(let [title,a,b] of [['Periodo a comparar','inicio','fin'],['Periodo base','base_inicio','base_fin']]){let c=html($('ranges'),'div','','card');html(c,'h2',title);html(c,'p',r[a]+' al '+r[b])}
+$('note').textContent=D.note;$('filters').textContent='Filtros incluidos: '+Object.entries(D.filters).filter(([key,v])=>v&&v!=='Todas'&&(!Array.isArray(v)||v.length)).map(([key,v])=>key+': '+(Array.isArray(v)?v.join(' + '):v)).join(' · ');
+for(let [title,current,base,format] of [['Ventas netas',k.ventas,k.ventas_base,money],['Unidades',k.unidades,k.unidades_base,fmt],D.source_excel?['Precio por unidad',k.precio_medio,k.precio_base,money]:['Tu participación',k.participacion_importe,k.ventas_base==null?null:Math.round(k.ventas_base*(k.participacion_porcentaje??100))/100,money],['Venta por día disponible',k.venta_por_dia,k.base_venta_por_dia,money]]){let c=html($('cards'),'div','','card');html(c,'h3',title);html(c,'strong',format(current));html(c,'p','Base: '+format(base))}
+$('growth').textContent='Variación de totales · ventas: '+pct(k.crecimiento_ventas)+' · unidades: '+pct(k.crecimiento_unidades);
+const groups={tienda:'Tiendas',linea:'Líneas',modelo:'Modelos',color:'Colores',talla:'Tallas',familia:'Familias'};for(let [v,t] of Object.entries(groups)){let o=document.createElement('option');o.value=v;o.textContent=t;$('group').append(o)}
+const fields=(m,trend=false)=>m==='units'?['unidades','base_unidades']:m==='price'?['precio_medio','precio_base']:trend?['soles','base_soles']:['total','base'];
+const format=(m,n)=>m==='units'?fmt(n):money(n);
+const metricTitle=m=>m==='units'?'unidades':m==='price'?'precio promedio':'S/';
+let selectedRank=null,rankActive=false;
+const rankGraph=$('ranking');
+function revealSelectedRank(returnFirst=false){
+ if(rankGraph.classList.contains('store-all')||!rankGraph.clientHeight)return;
+ const item=rankGraph.querySelector('[aria-pressed="true"]'),motion=window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
+ if(!item){if(returnFirst)rankGraph.scrollTo({top:0,behavior:motion});return;}
+ const r=rankGraph.getBoundingClientRect(),e=item.getBoundingClientRect();
+ if(e.bottom>r.bottom||e.top<r.top)rankGraph.scrollTo({top:rankGraph.scrollTop+(e.top<r.top?e.top-r.top:e.bottom-r.bottom),behavior:motion});
+}
+function deactivateRank(){if(!rankActive)return;rankActive=false;rankGraph.classList.remove('scroll-active');rankGraph.closest('section').classList.remove('rank-active-card');revealSelectedRank(true);}
+function activateRank(){if(rankGraph.classList.contains('store-all'))return;rankActive=true;rankGraph.classList.add('scroll-active');rankGraph.closest('section').classList.add('rank-active-card');}
+let firstRankClick=false;
+rankGraph.addEventListener('pointerdown',()=>{firstRankClick=!rankActive&&!rankGraph.classList.contains('store-all');activateRank();});
+rankGraph.addEventListener('click',e=>{if(firstRankClick){firstRankClick=false;if(e.detail>0){e.preventDefault();e.stopImmediatePropagation();}}},{capture:true});
+rankGraph.addEventListener('focusin',activateRank);rankGraph.addEventListener('keydown',e=>{if(e.key==='Escape'){deactivateRank();e.preventDefault();}});
+for(const event of ['pointerdown','focusin','wheel'])document.addEventListener(event,e=>{if(rankActive&&!rankGraph.contains(e.target))deactivateRank();},{capture:true,passive:true});
+let rankMetricValue='sales',storeMetricValue='actual:sales';
+function refreshRankOptions(){
+ const store=$('group').value==='tienda',selector=$('rankMetric');selector.replaceChildren();
+ if(store){for(const [mode,label] of [['actual','Participación'],['variacion','Variación']])for(const [val,caption] of [['sales','Soles'],['units','Unidades'],['price','Precio promedio']]){const o=html(selector,'option',label+' · '+caption);o.value=mode+':'+val;}selector.value=storeMetricValue;}
+ else{for(const [v,label] of [['sales','Ventas (S/)'],['units','Unidades'],['price','Precio promedio']]){const o=html(selector,'option',label);o.value=v;}selector.value=rankMetricValue;}
+}
+function trendLimits(values,price=false){
+ const data=values.filter(v=>typeof v==='number'&&Number.isFinite(v));if(!data.length)return [0,1];
+ let low=Math.min(...data),high=Math.max(...data);
+ if(!price){low=Math.min(0,low);high=Math.max(0,high);const span=high-low;return span?[low,high+span/3]:[0,1]}
+ const pad=low===high?Math.max(Math.abs(high)*.08,1):(high-low)/3;
+ return [low>=0?Math.max(0,low-pad):low-pad,high+pad];
+}
+function renderTrend(){
+ const m=$('metric').value,[actual,base]=fields(m,true),svg=$('trend');svg.replaceChildren();
+ const values=D.rows.flatMap(r=>[r[actual],r[base]]).filter(n=>n!=null),limits=trendLimits(values,m==='price'),lo=limits[0],hi=limits[1],w=isMobile?Math.max(300,Math.floor(svg.clientWidth||360)):1100,right=w-30,x=i=>65+i*(right-65)/Math.max(1,D.rows.length-1),y=v=>235-(v-lo)*180/(hi-lo);
+ svg.setAttribute('viewBox','0 0 '+w+' 280');
+ for(let v of Array.from({length:5},(_,i)=>lo+(hi-lo)*i/4)){svg.append(node('line',{x1:65,x2:right,y1:y(v),y2:y(v),stroke:'#53647b'}));text(svg,59,y(v),Math.abs(v)>=1000?fmt(v/1000)+'k':fmt(v),{'text-anchor':'end'})}
+ for(let [field,color] of [[base,'#a6b5c9'],[actual,'#79b4ff']]){
+  let prev=null;
+  D.rows.forEach((r,i)=>{let value=r[field];if(value==null){prev=null;return}let cx=x(i),cy=y(value),provisional=field===actual?r.zero_status==='provisional':r.base_zero_status==='provisional';
+   if(prev&&!provisional)svg.append(node('line',{x1:prev[0],y1:prev[1],x2:cx,y2:cy,stroke:color,'stroke-width':3,'stroke-dasharray':field===base?'4 3':''}));
+   let point=node('circle',{cx,cy,r:5,fill:provisional?'transparent':color,stroke:color,'stroke-width':provisional?2:0,'stroke-dasharray':provisional?'2 2':'',tabindex:0});
+   let detail=(field===base?'Periodo base':'Periodo a comparar')+'\n'+(field===base?r.fechas_base:r.fechas_actuales)+'\n'+format(m,value)+'\nCobertura: '+(field===base?r.base_cobertura:r.cobertura);
+   point.append(node('title',{},detail));point.onclick=()=>{$('detail').textContent=detail};point.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')point.onclick()};svg.append(point);prev=provisional?null:[cx,cy];
+  });
+ }
+ D.rows.forEach((r,i)=>{if(i===0||i===D.rows.length-1||i%Math.max(1,Math.ceil(D.rows.length/(isMobile?3:7)))===0&&i<D.rows.length-1)text(svg,x(i),260,isMobile&&r.periodo.length>10?String(r.periodo).slice(-5):r.periodo,{'text-anchor':i===0?'start':i===D.rows.length-1?'end':'middle'})});
+ $('rows').replaceChildren();for(const row of D.rows){const tr=html($('rows'),'tr','');for(const value of [row.periodo,row.fechas_actuales||'—',format(m,row[actual]),row.fechas_base||'—',format(m,row[base])])html(tr,'td',value)}
+ labelTables();
+}
+function renderRank(){
+ const group=$('group').value,store=group==='tienda',v=$('rankMetric').value,m=store?v.split(':')[1]:v,delta=store&&v.startsWith('variacion:'),[f,b]=fields(m),rank=$('ranking'),scroll=rank.scrollTop;
+ const val=(row,field)=>row[field===f?'current_known':'base_known']===false?null:row[field];
+ const difference=row=>row.comparable&&val(row,f)!=null&&val(row,b)!=null?row[f]-row[b]:null;
+ const order=row=>delta?difference(row):val(row,f);
+ const rows=[...(D.ranks[group]||[])].sort((a,c)=>(order(a)==null)-(order(c)==null)||(order(c)??0)-(order(a)??0)||String(a.etiqueta).localeCompare(String(c.etiqueta),'es'));
+ if(store){deactivateRank();rank.classList.add('store-all');rank.classList.remove('scroll-gated');rank.style.setProperty('--stores',Math.max(1,rows.length));}else{rank.classList.remove('store-all');rank.classList.add('scroll-gated');}
+ rank.replaceChildren();$('rankingTitle').textContent=groups[group]+' · '+metricTitle(m);
+ const nums=rows.flatMap(r=>delta?[difference(r)]:[val(r,f),val(r,b)]).filter(n=>n!=null),lo=Math.min(0,...nums),hi=Math.max(0,...nums),span=hi-lo||1,zero=100*(0-lo)/span;
+ const totals=store&&!delta&&m!=='price'?[rows.reduce((n,r)=>n+(val(r,f)||0),0),rows.reduce((n,r)=>n+(val(r,b)||0),0)]:null;
+ $('rankRows').replaceChildren();
+ rows.forEach(row=>{
+  const item=html(rank,'div','','rank-entry');item.tabIndex=0;item.setAttribute('role','button');item.dataset.name=row.etiqueta;item.setAttribute('aria-pressed',String(selectedRank===group+'|'+row.etiqueta));
+  html(item,'strong',row.etiqueta,'rank-heading');
+  const a=val(row,f),base=val(row,b),diff=difference(row),items=delta?[[diff,'Variación',diff==null?'#a6b5c9':diff<0?'#d45057':'#299264']]:[[a,'Actual','#79b4ff'],[base,'Base','#a6b5c9']];
+  for(const [i,[x,label,color]] of items.entries()){
+   const share=totals?.[i]>0&&x!=null?' · '+fmt(100*x/totals[i])+'%':'';
+   html(item,'p',label+': '+format(m,x)+share,'rank-caption');const bar=html(item,'div','','rank-bar'),fill=html(bar,'span','');
+   fill.style.background=color;fill.style.left=Math.min(zero,x==null?zero:100*(x-lo)/span)+'%';fill.style.width=(x==null?0:100*Math.abs(x)/span)+'%';
+  }
+  const select=()=>{selectedRank=group+'|'+row.etiqueta;for(const other of rank.children)other.setAttribute('aria-pressed',String(other===item));};
+  item.onclick=select;item.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}};
+  const tr=html($('rankRows'),'tr','');for(const x of [row.etiqueta,format(m,a),format(m,base),row.comparable&&a!=null&&base>0?pct(a/base-1):'—'])html(tr,'td',x);
+ });
+ rank.scrollTop=store?0:scroll;
+ if(rankActive&&store)deactivateRank();
+ requestAnimationFrame(()=>revealSelectedRank());
+ labelTables();
+}
+function labelTables(){for(const tb of document.querySelectorAll('table')){const labels=[...tb.querySelectorAll('th')].map(e=>e.textContent);for(const tr of tb.querySelectorAll('tbody tr'))[...tr.cells].forEach((td,i)=>td.dataset.label=labels[i]||'');}}
+function render(){renderTrend();refreshRankOptions();renderRank();}
+if(isMobile&&window.ResizeObserver){let old=0;new ResizeObserver(()=>{let width=$('trend').clientWidth;if(width!==old){old=width;renderTrend();}}).observe($('trend'));}$('metric').onchange=renderTrend;$('group').onchange=()=>{deactivateRank();refreshRankOptions();renderRank();};$('rankMetric').onchange=()=>{if($('group').value==='tienda')storeMetricValue=$('rankMetric').value;else rankMetricValue=$('rankMetric').value;renderRank();};$('theme').onclick=()=>document.body.classList.toggle('light');$('csv').onclick=()=>{let rows=[['Periodo a comparar',r.inicio,r.fin],['Periodo base',r.base_inicio,r.base_fin],['Posición','Fechas a comparar','Ventas','Unidades','Fechas base','Ventas base','Unidades base'],...D.rows.map(r=>[r.periodo,r.fechas_actuales,r.soles,r.unidades,r.fechas_base,r.base_soles,r.base_unidades]),[],['Grupo','Ventas a comparar','Ventas base','Unidades a comparar','Unidades base'],...(D.ranks[$('group').value]||[]).map(r=>[r.etiqueta,r.current_known===false?'':r.total,r.base_known===false?'':r.base,r.current_known===false?'':r.unidades,r.base_known===false?'':r.base_unidades])];let blob=new Blob(['\ufeff'+rows.map(row=>row.map(v=>'"'+String(typeof v==='string'&&/^[\s]*[=+@-]/.test(v)?"'"+v:v??'').replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Comparacion_ByotSales.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)};render();
+</script></html>

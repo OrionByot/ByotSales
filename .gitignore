@@ -1,0 +1,32 @@
+# Private data and generated output
+__pycache__/
+*.py[cod]
+.env
+.env.*
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+*.pem
+*.pfx
+*.p12
+*.key
+*.log
+*.zip
+*.exe
+*.dll
+*.msi
+*.whl
+node_modules/
+runtime/
+marcas.json
+marcas/
+datos/
+Reportes exportados/
+reportes crudos/
+Backups/
+backups/
+.venv/
+build/
+dist/

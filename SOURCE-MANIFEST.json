@@ -1,0 +1,480 @@
+{
+  "policy": "Only audited source, neutral assets, documentation and build workflows.",
+  "files": [
+    {
+      "path": ".github/workflows/windows-build.yml",
+      "sha256": "96f219aaebd30477e9fddd3d9822f27b076913bb353e7c4d06c2c50e512fcdf8",
+      "size": 1759
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "7c76eece3a4e8ac81bcea052ddb19d472d61e282e132aee961d6f267213dab60",
+      "size": 298
+    },
+    {
+      "path": "CODE_SIGNING.md",
+      "sha256": "0bd36cf62be1fafb5bd34f21850e21c3e0dd9be6b2e6aab8495b9adef247224f",
+      "size": 1011
+    },
+    {
+      "path": "DEPENDENCIAS.md",
+      "sha256": "7a1690e12ed87acd6d7943369761ef5042bef0cb10b70626d9623d92a3bc8892",
+      "size": 1379
+    },
+    {
+      "path": "installer/windows-x64/Build.py",
+      "sha256": "e5c8be95d220bf9ed7a72358b1dbe0522fe9831dec2b994e2ce6fa0c365266cc",
+      "size": 5633
+    },
+    {
+      "path": "installer/windows-x64/Launcher.cs",
+      "sha256": "7e35f3ce4e872e9a56107eb0264be9ec9b346f19baf2b9afed819758ea0facd6",
+      "size": 657
+    },
+    {
+      "path": "installer/windows-x64/ProcessGuard.cs",
+      "sha256": "8d444126f81e0a1c6e91baa2dab0e29a23168805e620907ac88e5121a3d45031",
+      "size": 1296
+    },
+    {
+      "path": "installer/windows-x64/README-DISTRIBUCION.md",
+      "sha256": "26707958f3256b79bccf61695200380cbe1cf0ff1cf1b00926a1c61db8942f8a",
+      "size": 1111
+    },
+    {
+      "path": "installer/windows-x64/Setup.cs",
+      "sha256": "f8f2fce3c2e8d7a24ffe55e593abfa51d0c5428923bb9a90f12429ed3d3999dc",
+      "size": 14479
+    },
+    {
+      "path": "installer/windows-x64/Uninstall.cs",
+      "sha256": "4f78dfca30d285a302056925811fe997cef6a9cf60dea4a50c41f076cce338d1",
+      "size": 1508
+    },
+    {
+      "path": "installer/windows-x64/Windows.manifest",
+      "sha256": "4029d38b8859aacf965981ef1be2ff94a251dc114ec86ad37700c47605867214",
+      "size": 939
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "size": 35149
+    },
+    {
+      "path": "PRIVACY.md",
+      "sha256": "1342b0dd56248b149c2be78cf45d1dd592296a3eb4df4ca8ed71a0366d870eac",
+      "size": 1403
+    },
+    {
+      "path": "README.md",
+      "sha256": "d97b1dfc5a184f2061cd1d3090129c0775e8b1a862293f0c0d0bbb54b92cbc4d",
+      "size": 2067
+    },
+    {
+      "path": "scripts/fetch_runtime.py",
+      "sha256": "67884b49d11273f9c5a9c587b6e990bd9754c80e921e6caec78907bfbde0253e",
+      "size": 6584
+    },
+    {
+      "path": "scripts/runtime-lock.json",
+      "sha256": "6ca78ae1e09af166faa895064f6ff07040bdab014ff0d93d0562781d4cda4871",
+      "size": 1587
+    },
+    {
+      "path": "scripts/smoke-windows.ps1",
+      "sha256": "42ff879c6becdfc7d6a4e52883cffe78a1e19686cc201603a6d10c322d07a480",
+      "size": 4742
+    },
+    {
+      "path": "Sistema/analisis_modelo.py",
+      "sha256": "76db6b545e9e96410330485b2c1a122d612910f29f5fd4aa4e42631fafdf2abd",
+      "size": 42385
+    },
+    {
+      "path": "Sistema/ancla_visual.py",
+      "sha256": "c52092e698f45bd876a293aa948982e1d02865d34ec2ede24e45163b491d76e3",
+      "size": 2865
+    },
+    {
+      "path": "Sistema/anuncios.mjs",
+      "sha256": "fd593110764d259d426b22400bfd311f98034cca30f15625569340f3f90c503d",
+      "size": 3607
+    },
+    {
+      "path": "Sistema/app.py",
+      "sha256": "92eae36bb17ac31b690146bda2bba500dfc28ee3dc0f8f2d71e73f1f990b86f9",
+      "size": 69235
+    },
+    {
+      "path": "Sistema/archivo.mjs",
+      "sha256": "886de1d7e91b6090da68b2f77a5d7afb7760738d5cc4dbb52d77cdd7b66090d0",
+      "size": 2934
+    },
+    {
+      "path": "Sistema/archivos.py",
+      "sha256": "fe1364bf643441440cc4be85f7bf36af128d2eccd0b38b79ee18a5be9c509682",
+      "size": 2414
+    },
+    {
+      "path": "Sistema/busqueda.py",
+      "sha256": "13d90dc1ae97ed2f5c9aae3a796fcb8dbd005d28c20e083b43f8360256f6d2f0",
+      "size": 923
+    },
+    {
+      "path": "Sistema/ByotSales.png",
+      "sha256": "e5d152e125db66d2c1f021115aa436c965535c8441c741db36e6915c3fa38750",
+      "size": 271
+    },
+    {
+      "path": "Sistema/ByotSales.svg",
+      "sha256": "741847d5e51c646bf6c6ffd6b14fd32623762fbfc5686af6082327b21f383fd2",
+      "size": 407
+    },
+    {
+      "path": "Sistema/calendario.mjs",
+      "sha256": "b6c6660ba41bba4e56e3d75282e2a6732b79855e8b2b6399ebc2c30267ec18fd",
+      "size": 3796
+    },
+    {
+      "path": "Sistema/calidad.py",
+      "sha256": "94e3e81ace601750942064448fc75bf61117015fc2e10d1114bf0b9d212cc3fb",
+      "size": 9054
+    },
+    {
+      "path": "Sistema/carga_rapida.py",
+      "sha256": "7db61065ba37f56125809d117cc1fbe6a6ae2703d04b354ac7a23107bc37e61b",
+      "size": 9007
+    },
+    {
+      "path": "Sistema/clasificacion.py",
+      "sha256": "efd52eea80842e6b27d35f5b8f3ba6968464ecf78194431e36a0c0431eadcf7c",
+      "size": 10197
+    },
+    {
+      "path": "Sistema/comparacion_anual.py",
+      "sha256": "7859a2b2a0d9a3b9403580e99a2de63f0a214d73f2316452125bc22b400332c0",
+      "size": 10186
+    },
+    {
+      "path": "Sistema/comparacion_panel.py",
+      "sha256": "140aec2ece12bdcf71f65ecc428f67eb9d4c99a88f0c22a158bb4c1da06c2984",
+      "size": 7387
+    },
+    {
+      "path": "Sistema/comparar_periodos.py",
+      "sha256": "d418c7b1fad38692a39bf872e9d38e86e8846770403aa14fbdcfc20f4d56beee",
+      "size": 20955
+    },
+    {
+      "path": "Sistema/COMPONENTES.md",
+      "sha256": "06bfd9fed8915974dbc4d7e8d76437ad0fac232a1efcefc6a7d0410dc3ef2db1",
+      "size": 461
+    },
+    {
+      "path": "Sistema/cuenta_windows.py",
+      "sha256": "e384a619e1e5887dacad6ec29b6c72146a09a08b9deb28833614296dbe360344",
+      "size": 2973
+    },
+    {
+      "path": "Sistema/curva_anual.py",
+      "sha256": "a6f5b7bda8de834d6acf349a5539580a20a74c284044f7562622e7ec2d3b5605",
+      "size": 6449
+    },
+    {
+      "path": "Sistema/descargar.mjs",
+      "sha256": "0c61cbfa71b67432897025af84e77f442c5f272db7437200b8a8030af38c45f4",
+      "size": 13472
+    },
+    {
+      "path": "Sistema/detalles.py",
+      "sha256": "dd684f9f07d5c38e36405cd1868e1d6e1258bd042ca689c1e6a64b49afccf7ae",
+      "size": 11697
+    },
+    {
+      "path": "Sistema/dialogos.mjs",
+      "sha256": "ef58fd058f2dfb16a278635689f8395b25090d5241aaad18af60b12c6997a017",
+      "size": 965
+    },
+    {
+      "path": "Sistema/dias_cero.py",
+      "sha256": "0bdc89388d37b93d1c7827cc911e354dab675d49b353686b2809e5f07362fd06",
+      "size": 3852
+    },
+    {
+      "path": "Sistema/diccionario_inicial.json",
+      "sha256": "e44f44d7df65fc2399a09c90a04fc70d15750a11bcd06483f7d50d90bde4ebd7",
+      "size": 14
+    },
+    {
+      "path": "Sistema/editor_clasificacion.py",
+      "sha256": "b9192f674f4f71680160e7a701c810ebedb5006425e708e5992464b4579661f1",
+      "size": 15411
+    },
+    {
+      "path": "Sistema/entorno.mjs",
+      "sha256": "90e105645ff9d7677024a939e805267995f06889152a42e4bf581bc165d7c0a8",
+      "size": 1164
+    },
+    {
+      "path": "Sistema/entorno.py",
+      "sha256": "045bd7cb5d940c2464fe1915246214dd6f069518be78a2e8bfd6170e8ea7524f",
+      "size": 314
+    },
+    {
+      "path": "Sistema/escala_visual.py",
+      "sha256": "309442f998f1c5c20a093866c6f17135ecad543a3e869896588762842983231d",
+      "size": 2174
+    },
+    {
+      "path": "Sistema/estados.py",
+      "sha256": "c2b5486186d6b034a0edf59fdedf3c6f7dfa4d4b34cd3e6d313e95e785a93484",
+      "size": 3450
+    },
+    {
+      "path": "Sistema/exportar_pareto.py",
+      "sha256": "aaa6097c70a5aa193cd265a1a95a11b25bd6236c693deefdbdd356bd324fbd9a",
+      "size": 5122
+    },
+    {
+      "path": "Sistema/filtro_visual.py",
+      "sha256": "2a2d85274af7dd46511bcd939788d0a70d5b88a2ff8fba3e66abf482bc62b24d",
+      "size": 7080
+    },
+    {
+      "path": "Sistema/filtros_vinculados.py",
+      "sha256": "9ec144071921d9d435416b31457365992e96ff08fa66666a9905db466f916ad7",
+      "size": 4053
+    },
+    {
+      "path": "Sistema/filtros.py",
+      "sha256": "34c5f8e7f1975489fe59c78b962c906c0175b209816776a5117aabbd52cae7e6",
+      "size": 1888
+    },
+    {
+      "path": "Sistema/grafico_scroll.py",
+      "sha256": "b13f0d0a9414cc395c4b0040fe645b19b0993801e62b576b1f1661c786f86ad9",
+      "size": 10148
+    },
+    {
+      "path": "Sistema/identidad_rtmoda.py",
+      "sha256": "52c72342ff720070d0a2800a0cb9d3924582595054d8b4eeb47929edf30e4ed8",
+      "size": 89
+    },
+    {
+      "path": "Sistema/importador_excel.py",
+      "sha256": "dd069edf7d4ccf54ac307043883506ef2465e7e0ccb845e3d0b8a9d30d110561",
+      "size": 15121
+    },
+    {
+      "path": "Sistema/informe_interactivo.py",
+      "sha256": "2e009d8182bf00da08a294b8fb371d731b8150a33ef74974ab30e90a45b3715b",
+      "size": 5143
+    },
+    {
+      "path": "Sistema/instancia.py",
+      "sha256": "dfab581301a6f63a07fe983eef4ec8f2b39d7ea29bc7111f0163e54b8066e256",
+      "size": 1738
+    },
+    {
+      "path": "Sistema/lector_xls.py",
+      "sha256": "de1eb7e4a04ec4a78d4c2753ee9fcf1b5b1610e5bb06f9189e9b50c1e8f60bf4",
+      "size": 4277
+    },
+    {
+      "path": "Sistema/lectura_temporal.py",
+      "sha256": "f3281e3bf69b7defbe4d60d5a8fac7fe08b58cde80f9318adeff0e8ddfa2cd07",
+      "size": 544
+    },
+    {
+      "path": "Sistema/logo_archivo.py",
+      "sha256": "c44330d392bb6d1f221d1cc575263a3dc1b0750984db90c0fb9eb3c8a63e94ce",
+      "size": 3719
+    },
+    {
+      "path": "Sistema/logo_marca.py",
+      "sha256": "89667391c2853cea10175198b883938351a51d45187989f18eea40a0c9cae9bf",
+      "size": 1177
+    },
+    {
+      "path": "Sistema/maestro_inicial.json",
+      "sha256": "6e533474d084c3b62b6c02d9079a33ddf801cbef2f6ca140777b7cce4e4612e0",
+      "size": 17
+    },
+    {
+      "path": "Sistema/maestro_tipos_catalogo.json",
+      "sha256": "9ef642022210daa35e9de5ce97602e6b2694125d4a3e41462d025bf823a202a2",
+      "size": 17
+    },
+    {
+      "path": "Sistema/maestro.py",
+      "sha256": "93a074f8959894350d82170bf28b2ef29c550e9256b527fdb909abe32c4152e5",
+      "size": 2958
+    },
+    {
+      "path": "Sistema/marca_dialogo.py",
+      "sha256": "2bfca3aa834908934ab68d558c0f063078be254c749285d1423a6700b16f3e35",
+      "size": 6822
+    },
+    {
+      "path": "Sistema/modo_precio.py",
+      "sha256": "5d5d1207a757b0ebfcd4ee9b6e4de9daf84b9c928e6cd2a0320f8b7013fccaae",
+      "size": 2670
+    },
+    {
+      "path": "Sistema/modulos_rtmoda.py",
+      "sha256": "b9bdc75c0b0ed3aaa6ad8f8fd36c20eb013c9f3a6f21c5a907409a5a95a241c4",
+      "size": 5021
+    },
+    {
+      "path": "Sistema/movimientos_modelo.py",
+      "sha256": "783caafd6734aa47f3005b4ec772e60a5ebd9c1ddc95d5daa18d0b16ba02edc7",
+      "size": 3623
+    },
+    {
+      "path": "Sistema/panel_filtros.py",
+      "sha256": "16093863fe02e7a0d3f59ac7dc4554aecbca3e6d3b5b5706e94ab3c37ecee4d9",
+      "size": 6144
+    },
+    {
+      "path": "Sistema/panel.py",
+      "sha256": "bab2984d80bae43f3eb70239a57cdb51dc2515b078de4dc6cf7637ba42f29a44",
+      "size": 12139
+    },
+    {
+      "path": "Sistema/pareto_ventas.html",
+      "sha256": "743d76421c6daaa5d905c8b55a8bfcf37ab2d98fae72387318790a5ee300e7b2",
+      "size": 8596
+    },
+    {
+      "path": "Sistema/participacion.py",
+      "sha256": "7f6ec9a8d4acc49c18af45ca111d361db23477123dc68d2223b2f9346f30abf1",
+      "size": 856
+    },
+    {
+      "path": "Sistema/periodos.py",
+      "sha256": "9e4861928fa38938d27352e246503c35e7ab109d137ef9d0350a9463dcc9cb6c",
+      "size": 3481
+    },
+    {
+      "path": "Sistema/plantilla_comparacion.html",
+      "sha256": "b538a206f7dca33685084983b8b7923ac16a7029b1673e7416b97ffccd60f1ce",
+      "size": 18954
+    },
+    {
+      "path": "Sistema/plantilla_reporte.html",
+      "sha256": "0f03eb09acece197d85a738ac8ee4c69069995bc68c4580fe7d04ba6602e3739",
+      "size": 18813
+    },
+    {
+      "path": "Sistema/precio_ventas.py",
+      "sha256": "1da222a04292d09de953f69fe08d6df0107f1d901803ea0356d1293fa477de8e",
+      "size": 1568
+    },
+    {
+      "path": "Sistema/progreso.py",
+      "sha256": "aa62a018649556e8b76a2a5052bb7b40c6ee43928928a2f22967f3847b41eebd",
+      "size": 1071
+    },
+    {
+      "path": "Sistema/puntos.py",
+      "sha256": "df52776a099d6453404cd021535cdf8fc60d04d151ffa2eccbba37f751e6b4a3",
+      "size": 4591
+    },
+    {
+      "path": "Sistema/render_logo.mjs",
+      "sha256": "f48a1472c2a4376ea4c8bb45df126465108e1a699a7addd393ad091464fc8740",
+      "size": 750
+    },
+    {
+      "path": "Sistema/rendimiento.py",
+      "sha256": "442ec060a9f5fb5e2d62e99c8a82c41410178931a3ce2fc035643d88450585a6",
+      "size": 2804
+    },
+    {
+      "path": "Sistema/reporte_comparacion.py",
+      "sha256": "f3741330d1f4934163fb0ba51ca96dfa4a643bed3d79720d53b0a44bae1ff952",
+      "size": 950
+    },
+    {
+      "path": "Sistema/reporte_layout.css",
+      "sha256": "9a81f8bcbcb1d55cb68e8d8f4f1c57118d4f434eb9ea98db0b7e33d0ba013522",
+      "size": 16759
+    },
+    {
+      "path": "Sistema/reporte_motor.js",
+      "sha256": "da6b1b5e4f199f3ab27b2be18e8545af85d6a89a56e338020587697011543084",
+      "size": 59086
+    },
+    {
+      "path": "Sistema/resumenes.py",
+      "sha256": "61a821fd069ded91d489c45f29d540bdf37f575e9a213e6b06db1114ec947a88",
+      "size": 4471
+    },
+    {
+      "path": "Sistema/RTModa-logo.ico",
+      "sha256": "2c9125ef834f57ba0df764627c28598b0d4b3b6ea7b7eda8adb53627ff9f8a3e",
+      "size": 3791
+    },
+    {
+      "path": "Sistema/RTModa.ico",
+      "sha256": "2c9125ef834f57ba0df764627c28598b0d4b3b6ea7b7eda8adb53627ff9f8a3e",
+      "size": 3791
+    },
+    {
+      "path": "Sistema/selector_fecha.py",
+      "sha256": "af24ef3b99d5626776a3b6cfccef9a0fc909c915fbc33e065a14818df308fe53",
+      "size": 3224
+    },
+    {
+      "path": "Sistema/solicitud.mjs",
+      "sha256": "614e435f0750b80468f93aa93857c6224fc3f2e66f56eb6168096c730342a833",
+      "size": 2554
+    },
+    {
+      "path": "Sistema/temas.py",
+      "sha256": "e99d9567838602c79cd32796389fcba91bf13f5888035e5fc9c9176ebc7e9842",
+      "size": 3302
+    },
+    {
+      "path": "Sistema/tiendas_grafico.py",
+      "sha256": "e68e040862a50522129bba0a37de33932c3f53a874352e5b22d54682d57632d5",
+      "size": 1517
+    },
+    {
+      "path": "Sistema/tipos_catalogo.py",
+      "sha256": "b553755f41b4f59aed74f3e48fc651ecde750c9a80d17205b080727b1c8c4677",
+      "size": 5708
+    },
+    {
+      "path": "Sistema/totales.mjs",
+      "sha256": "7382293d48fd20f8ac01aa3b4adb6fb5759729a6fcfc421d59f2a08836ddc497",
+      "size": 1087
+    },
+    {
+      "path": "Sistema/variacion_anual.py",
+      "sha256": "8bb8eab71319e9cad8e3a90c01a36f366a8692faca4f34e4ef65379bc848711a",
+      "size": 18520
+    },
+    {
+      "path": "Sistema/ventana_detalle.py",
+      "sha256": "335790d5e80d716b4b69b9b622dfa5a5018561fe617ddc9157a59c2357ad1cb9",
+      "size": 7773
+    },
+    {
+      "path": "Sistema/vista.mjs",
+      "sha256": "e75bead6f8ee7adf39acb3205cc3525a47b40dc8927ec19a2f8a1fed38ec0576",
+      "size": 872
+    },
+    {
+      "path": "Sistema/visual.py",
+      "sha256": "052ed54b6137ec2152bb7141b76f0f67346fc8b09ca937f54535a631413f11e3",
+      "size": 106725
+    },
+    {
+      "path": "WINDOWS-BUILD.md",
+      "sha256": "9944d4f6823347e47ed3ee8cf3a907ea4a33d2291fedd13037cac6f630e55070",
+      "size": 4391
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pareto de ventas · ByotSales</title>
+<style>
+*{box-sizing:border-box} :root{color:#182c49;background:#eef3f9;font:15px system-ui,'Segoe UI',sans-serif} body{margin:0}
+main{max-width:1290px;margin:auto;padding:24px 20px 65px}header,section{background:white;border:1px solid #d9e3ef;border-radius:16px;padding:22px;margin-bottom:16px}
+header{background:#17315b;color:white}header p{margin:.45em 0}h1,h2{margin:0 0 .45em}small,.muted{color:#536784}header small{color:#dde9fb}
+.controls,.choices{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.controls{justify-content:space-between}.choices label{display:grid;gap:4px;font-weight:650}
+button,select{font:inherit;padding:8px 12px;color:#17315b;background:white;border:1px solid #b8c9df;border-radius:8px;max-width:19rem}
+button[aria-pressed=true]{color:white;background:#17315b;border-color:#17315b}button{cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid #b47402;outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:15px 0}
+.card{border:1px solid #dbe5f1;border-radius:10px;padding:12px}.card strong{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums}.card small{display:block}
+.insight{background:#e9f3ff;border-left:4px solid #2860a8;padding:11px 14px;margin:0 0 14px}
+.t{overflow:auto}table{width:100%;border-collapse:collapse;min-width:710px;font-variant-numeric:tabular-nums}
+th,td{padding:8px;text-align:right;border-bottom:1px solid #e7edf5}th{background:#edf3fb;white-space:nowrap}
+th:nth-child(2),td:nth-child(2){text-align:left}td:first-child{color:#536784}.priority{background:#f1f7ff}
+td.bars{min-width:95px;width:16%}.bars span{height:5px;display:block;margin:3px 0;border-radius:5px}.actual{background:#205dac}.prev{background:#7b879b}
+.neg{color:#a2292a}.positive{color:#176249}.foot{font-size:.88rem}
+@media(max-width:600px){main{padding:12px 9px}header,section{padding:13px}.cards{grid-template-columns:1fr}.card strong{font-size:1.2rem}}
+@media print{.controls{display:none}:root{background:white}header{background:white;color:#172843}header small{color:#536784}tr{break-inside:avoid}}
+</style>
+<main>
+<header><strong>BYOTSALES · PARETO</strong><h1>Pareto de ventas</h1><p id="period"></p><small id="scope"></small></header>
+<section aria-labelledby="title">
+<div class="controls">
+<div id="views" class="choices" role="group" aria-label="Ver por">
+<button type="button" data-dim="0" aria-pressed="true">Líneas</button><button type="button" data-dim="1" aria-pressed="false">Tiendas</button><button type="button" data-dim="2" aria-pressed="false">Modelos</button></div>
+<div class="choices"><label>Métrica<select id="metric"><option value="soles">Soles</option><option value="units">Unidades</option></select></label>
+<label>Tienda<select id="store"><option value="">Todas las tiendas</option></select></label>
+<label>Línea<select id="line"><option value="">Todas las líneas</option></select></label></div>
+</div>
+<div class="cards"><div class="card"><small>Periodo actual</small><strong id="now"></strong></div><div class="card"><small>Año anterior</small><strong id="before"></strong></div><div class="card"><small>Variación anual</small><strong id="change"></strong></div></div>
+<h2 id="title">Líneas</h2><p id="insight" class="insight" aria-live="polite"></p>
+<div class="t"><table><thead><tr><th>#</th><th id="group-head">Línea</th><th>Actual</th><th>Año anterior</th><th>Variación</th><th>Actual / anterior</th><th>Part. actual</th><th>Acum. actual</th></tr></thead><tbody id="ranking"></tbody></table></div>
+<p class="muted foot" id="note"></p><p class="muted foot">Las barras azul y gris comparan valores positivos. La suma neta conserva devoluciones; los grupos con neto cero o negativo no entran en el acumulado. Una base de cero no genera variación porcentual.</p>
+</section></main>
+<script>
+"use strict";
+const DATA = /*PARETO_DATA*/;
+const $=id=>document.getElementById(id);
+const headers=['Línea','Tienda','Modelo'];
+const plural=['líneas','tiendas','modelos'];
+const nf=new Intl.NumberFormat('es-PE',{maximumFractionDigits:2});
+const cash=new Intl.NumberFormat('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pf=new Intl.NumberFormat('es-PE',{style:'percent',maximumFractionDigits:1});
+let dimension=0;
+const set=(id,value)=>{$(id).textContent=value};
+const fill=(id,values)=>{
+  for(const value of [...new Set(values)].sort((a,b)=>a.localeCompare(b,'es'))){
+    const o=document.createElement('option');o.value=value;o.textContent=value;$(id).append(o);
+  }
+};
+function ranks(rows, group, metric, shop="", line=""){
+  const map=new Map(), i=metric==='soles'?4:3, j=i+2;
+  for(const row of rows){
+    if((shop&&row[1]!==shop)||(line&&row[0]!==line))continue;
+    if(!map.has(row[group]))map.set(row[group],{label:row[group],now:0,previous:0});
+    const g=map.get(row[group]);g.now+=row[i];g.previous+=row[j];
+  }
+  const ranked=[...map.values()].sort((a,b)=>b.now-a.now||a.label.localeCompare(b.label,'es'));
+  const positive=ranked.filter(g=>g.now>0);
+  const base=positive.reduce((t,g)=>t+g.now,0);
+  let cumulative=0, keyCount=0, keyShare=0;
+  for(const g of positive){
+    g.share=g.now/base;
+    g.key=cumulative/base<.8-1e-12;
+    cumulative+=g.now;g.acc=cumulative/base;
+    if(g.key){keyCount++;keyShare=g.acc;}
+  }
+  return {ranked, positive:positive.length,keyCount,keyShare};
+}
+function draw(){
+  const metric=$('metric').value, soles=metric==='soles';
+  const comparable=soles?DATA.base_soles:DATA.base_units;
+  const format=v=>soles?'S/ '+cash.format(v/100):nf.format(v);
+  const delta=(a,b)=>comparable&&b>0?((a>b?'+':'')+pf.format((a-b)/b)):'—';
+  const data=ranks(DATA.rows,dimension,metric,$('store').value,$('line').value);
+  const {ranked}=data;
+  const now=ranked.reduce((n,g)=>n+g.now,0), before=ranked.reduce((n,g)=>n+g.previous,0);
+  const max=ranked.reduce((m,g)=>Math.max(m,g.now,comparable?g.previous:0),1);
+  const insight=data.keyCount ? data.keyCount+' de '+data.positive+' '+plural[dimension]+' con saldo positivo concentran el '+pf.format(data.keyShare)+' del total positivo actual en '+(soles?'soles.':'unidades.') : 'No hay valores positivos con esta selección.';
+  set('title',plural[dimension][0].toUpperCase()+plural[dimension].slice(1)+' · '+(soles?'Soles':'Unidades'));
+  set('group-head',headers[dimension]);set('insight',insight);
+  set('now',ranked.length?format(now):'—');set('before',comparable&&ranked.length?format(before):'—');set('change',ranked.length?delta(now,before):'—');
+  set('note',DATA.note);
+  const table=$('ranking');table.replaceChildren();
+  const cell=(r,value,cls='')=>{const td=document.createElement('td');td.textContent=value;if(cls)td.className=cls;r.append(td);return td;};
+  for(const [pos,g] of ranked.entries()){
+    const tr=document.createElement('tr'); if(g.key)tr.className='priority';
+    cell(tr,pos+1);cell(tr,g.label);cell(tr,format(g.now));cell(tr,comparable?format(g.previous):'—');
+    cell(tr,delta(g.now,g.previous),comparable&&g.previous>0&&g.now!==g.previous?(g.now>g.previous?'positive':'neg'):'');
+    const barCell=cell(tr,'','bars');barCell.setAttribute('aria-hidden','true');
+    for(const [className,value] of [['actual',g.now],['prev',comparable?g.previous:0]]){
+      if(value<=0)continue;const bar=document.createElement('span');bar.className=className;bar.style.width=100*value/max+'%';barCell.append(bar);
+    }
+    cell(tr,g.share===undefined?'—':pf.format(g.share));cell(tr,g.acc===undefined?'—':pf.format(g.acc));table.append(tr);
+  }
+}
+function init(){
+  const fmt=s=>s.split('-').reverse().join('/');
+  set('period','Actual: '+fmt(DATA.start)+' al '+fmt(DATA.end)+' · Año anterior: '+fmt(DATA.previous_start)+' al '+fmt(DATA.previous_end)+' · Cobertura '+DATA.coverage);
+  set('scope','Filtros de ByotSales: '+DATA.scope);
+  fill('store',DATA.rows.map(r=>r[1]));fill('line',DATA.rows.map(r=>r[0]));
+  for(const id of ['metric','store','line'])$(id).addEventListener('change',draw);
+  const buttons=Array.from($('views').querySelectorAll('button'));
+  for(const b of buttons)b.addEventListener('click',()=>{
+    dimension=Number(b.dataset.dim);
+    for(const item of buttons)item.setAttribute('aria-pressed',item===b?'true':'false');
+    if(dimension===1)$('store').value='';
+    draw();
+  });
+  draw();
+}
+init();
+</script></html>
