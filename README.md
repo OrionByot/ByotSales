@@ -2,6 +2,10 @@
 
 Análisis de ventas y reportes comerciales, desarrollado por [OrionByot](https://github.com/OrionByot).
 
+## Aviso sobre v2.10.0
+
+La conexión automática de Oechsle puede rechazar reportes al validar el proveedor. La importación manual permanece disponible; estamos preparando la corrección para la próxima versión.
+
 ## Descargar
 
 **[Instalador para Windows 10/11 de 64 bits (265 KB)](https://github.com/OrionByot/ByotSales/releases/download/v2.10.0/ByotSales-Setup-x64.exe)** — recomendado. Descarga y verifica las dependencias automáticamente.
