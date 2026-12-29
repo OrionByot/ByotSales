@@ -2,9 +2,13 @@
 
 Aplicación libre de análisis de ventas y reportes comerciales, creada por **Orinson Tuanama** ([OrionByot](https://github.com/OrionByot)).
 
-## Descargas para Windows
+## Aviso de seguridad — instalación en revisión
 
-**[Descargar el instalador ligero de Windows (v2.10.1)](https://github.com/OrionByot/ByotSales/releases/download/v2.10.1/ByotSales-Setup-x64.exe)** — recomendado.
+Microsoft Defender detectó el instalador v2.10.1 como `Trojan:Win32/Wacatac.B!ml` y el paquete interno como `Trojan:Script/Wacatac.C!ml`. Estamos investigando si se trata de una detección errónea. No ejecutes el instalador ni desactives la protección hasta concluir la revisión.
+
+## Descargas para Windows (en revisión)
+
+**[Descargar el instalador ligero de Windows (v2.10.1)](https://github.com/OrionByot/ByotSales/releases/download/v2.10.1/ByotSales-Setup-x64.exe)** — **no ejecutar hasta que concluya la revisión**.
 
 [Instalador sin conexión](https://github.com/OrionByot/ByotSales/releases/download/v2.10.1/ByotSales-Setup-x64-Offline.exe) · [Todas las versiones](https://github.com/OrionByot/ByotSales/releases) · [Compilación verificada](https://github.com/OrionByot/ByotSales/actions/runs/52575542484).
 
