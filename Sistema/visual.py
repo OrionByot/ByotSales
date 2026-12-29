@@ -529,7 +529,7 @@ def visual_class(base):
             for child in widget.winfo_children():recolor(child)
         self.root.configure(background=BG);recolor(self.root);self.paint_progress()
         if hasattr(self,'brand_logo'):self.brand_logo.apply_palette(palette)
-        for menu in (self.update_menu,self.update_running_menu,self.range_menu,*self.appearance_menus):
+        for menu in (self.update_menu,self.update_running_menu,self.range_menu,self.brand_context,*self.appearance_menus):
             menu.configure(bg=palette['card'],fg=palette['ink'],activebackground=palette['selected'],activeforeground=palette['ink'],disabledforeground=palette['muted'],selectcolor=palette['accent'],font=('Segoe UI',11))
         style.configure('BrandTitle.TLabel',background=BG,foreground=NAVY)
         for kind in ('Section.TButton','Compact.TMenubutton'):

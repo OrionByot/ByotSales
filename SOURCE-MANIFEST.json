@@ -1,5 +1,5 @@
 {
-  "policy": "Only audited source, neutral assets, documentation and build workflows.",
+  "policy": "Only audited source, neutral assets, documentation and build workflows. No private backups.",
   "files": [
     {
       "path": ".github/workflows/windows-build.yml",
@@ -8,8 +8,8 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "7c76eece3a4e8ac81bcea052ddb19d472d61e282e132aee961d6f267213dab60",
-      "size": 298
+      "sha256": "bb37b3f0e035bff2d83542b37ee203f4f18118a58caa50b886bb4c164ecffcf6",
+      "size": 377
     },
     {
       "path": "CODE_SIGNING.md",
@@ -63,13 +63,13 @@
     },
     {
       "path": "PRIVACY.md",
-      "sha256": "1342b0dd56248b149c2be78cf45d1dd592296a3eb4df4ca8ed71a0366d870eac",
-      "size": 1403
+      "sha256": "7e259f2850f35b9c45a463ac73a154dfc1ed5e42a95913df59ba3bbb32e0405c",
+      "size": 1650
     },
     {
       "path": "README.md",
-      "sha256": "d97b1dfc5a184f2061cd1d3090129c0775e8b1a862293f0c0d0bbb54b92cbc4d",
-      "size": 2067
+      "sha256": "5506d39ba48c2d667028c5c7744b9f498be0b939f0351a8a87bfdca1f072dabd",
+      "size": 2246
     },
     {
       "path": "scripts/fetch_runtime.py",
@@ -103,8 +103,8 @@
     },
     {
       "path": "Sistema/app.py",
-      "sha256": "92eae36bb17ac31b690146bda2bba500dfc28ee3dc0f8f2d71e73f1f990b86f9",
-      "size": 69235
+      "sha256": "f082c5fa089a8ab4c32f38fd1e86dc39f36dfccd0e84f576f782c87ef0972e7b",
+      "size": 72859
     },
     {
       "path": "Sistema/archivo.mjs",
@@ -145,6 +145,21 @@
       "path": "Sistema/carga_rapida.py",
       "sha256": "7db61065ba37f56125809d117cc1fbe6a6ae2703d04b354ac7a23107bc37e61b",
       "size": 9007
+    },
+    {
+      "path": "Sistema/catalogo_portable.py",
+      "sha256": "363865900a5f0329bdf77d0000f4a91b90677241895a69a4e0ab0a63bc9c7d7f",
+      "size": 7555
+    },
+    {
+      "path": "Sistema/catalogo_tutorial.py",
+      "sha256": "aa7f78f968ff4d0b3e9457157e096dbe76e40e151d1d185ccc180e2e515ae8cb",
+      "size": 2877
+    },
+    {
+      "path": "Sistema/catalogo_xlsx.py",
+      "sha256": "9f1b6f32f659c6d03bc3fa1b3e5afcefe4258a849686c7f7eedced5a851d41c8",
+      "size": 10397
     },
     {
       "path": "Sistema/clasificacion.py",
@@ -313,8 +328,8 @@
     },
     {
       "path": "Sistema/marca_dialogo.py",
-      "sha256": "2bfca3aa834908934ab68d558c0f063078be254c749285d1423a6700b16f3e35",
-      "size": 6822
+      "sha256": "d4598f303f910afe4b0a748e00d9bf9cb59c20b32c702aadb6187bcfee4b5bf7",
+      "size": 7788
     },
     {
       "path": "Sistema/modo_precio.py",
@@ -323,8 +338,8 @@
     },
     {
       "path": "Sistema/modulos_rtmoda.py",
-      "sha256": "b9bdc75c0b0ed3aaa6ad8f8fd36c20eb013c9f3a6f21c5a907409a5a95a241c4",
-      "size": 5021
+      "sha256": "151de616f0bc445cadbe2c9cc36e82590a7e9347b0575762edc8a26e6e49b758",
+      "size": 5164
     },
     {
       "path": "Sistema/movimientos_modelo.py",
@@ -468,8 +483,8 @@
     },
     {
       "path": "Sistema/visual.py",
-      "sha256": "052ed54b6137ec2152bb7141b76f0f67346fc8b09ca937f54535a631413f11e3",
-      "size": 106725
+      "sha256": "5836337761479b2b59b43270b430fa4bacdd333e66986da4cb00042c0f3ff823",
+      "size": 106744
     },
     {
       "path": "WINDOWS-BUILD.md",

@@ -11,6 +11,8 @@ Consulta las [versiones publicadas](https://github.com/OrionByot/ByotSales/relea
 ## Funciones
 
 - Registro independiente de marcas y módulos, con logos personalizados.
+- Importación y exportación de catálogos privados en JSON y Excel, con tutorial y plantilla ficticia.
+- Clic derecho en la marca para editarla, importar o exportar sus fichas.
 - Importación manual de reportes y conexión automática compatible con Oechsle.
 - Análisis de ventas, precios, unidades, tiendas y modelos con filtros interactivos.
 - Exportación HTML para escritorio y móvil.

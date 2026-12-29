@@ -2,7 +2,7 @@ import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 from modulos_rtmoda import create
 def dialog(root,old=None,welcome=False):
- w=tk.Toplevel(root);w.title('Configurar marca o módulo');w.geometry('620x660');w.resizable(False,False);w.grab_set();result=[]
+ w=tk.Toplevel(root);w.title('Configurar marca o módulo');w.geometry('650x715');w.resizable(False,False);w.grab_set();result=[]
  body=ttk.Frame(w,padding=24);body.pack(fill='both',expand=True)
  ttk.Label(body,text='Crea tu primera marca' if welcome else ('Editar marca o módulo' if old else 'Añadir marca o módulo'),font=('Segoe UI',18,'bold')).pack(anchor='w')
  ttk.Label(body,text='Cada marca tiene sus ventas, archivos y cuenta independientes.',wraplength=535).pack(anchor='w',pady=(5,12))
@@ -41,6 +41,19 @@ def dialog(root,old=None,welcome=False):
   logo_photo[0]=default_photo;preview_label.configure(image=default_photo)
  except tk.TclError:pass
  ttk.Label(row,textvariable=logo_hint,wraplength=160).pack(side='left')
+ catalog_hint=tk.StringVar(value='Sin respaldo (opcional)');catalog=[None]
+ catalog_row=ttk.Frame(body);catalog_row.pack(fill='x',pady=(0,8))
+ def choose_catalog():
+  target=filedialog.askopenfilename(parent=w,filetypes=[('Catálogo ByotSales','*.json *.xlsx'),('Excel','*.xlsx'),('JSON','*.json')])
+  if not target:return
+  try:
+   from catalogo_portable import read_backup,counts
+   catalog[0]=read_backup(target);n=counts(catalog[0]);catalog_hint.set(str(n['productos'])+' fichas · '+str(n['reglas'])+' reglas')
+  except (ValueError,OSError) as error:messagebox.showerror('Catálogo',str(error),parent=w)
+ ttk.Button(catalog_row,text='Importar respaldo de catálogo',command=choose_catalog).pack(side='left')
+ from catalogo_tutorial import tutorial
+ ttk.Button(catalog_row,text='Tutorial',command=lambda:tutorial(w)).pack(side='left',padx=8)
+ ttk.Label(catalog_row,textvariable=catalog_hint).pack(side='left')
  source_box=ttk.LabelFrame(body,text='Fuente de ventas',padding=10);source_box.pack(fill='x',pady=(0,8))
  for label,value in [('Excel comercial compatible','excel'),('Oechsle (reporte comparativo)','oechsle')]:
   button=ttk.Radiobutton(source_box,text=label,variable=source,value=value);button.pack(anchor='w')
@@ -80,9 +93,9 @@ def dialog(root,old=None,welcome=False):
    automatic=mode.get()=='automatico'
    if automatic and bool(username.get().strip())!=bool(password.get()):raise ValueError('Completa el correo y la contraseña.')
    credential=(username.get(),password.get()) if automatic and username.get().strip() else None
-   result.append(create(name.get(),source.get(),logo.get(),pct.get(),old,automatic=automatic,credential=credential,hora=hour.get().strip() if automatic and schedule.get() else '',proveedor_codigo=supplier_code.get() if automatic else ''))
+   result.append(create(name.get(),source.get(),logo.get(),pct.get(),old,automatic=automatic,credential=credential,hora=hour.get().strip() if automatic and schedule.get() else '',proveedor_codigo=supplier_code.get() if automatic else '',catalog_backup=catalog[0]))
    password.set('');w.destroy()
-  except (OSError,ValueError,tk.TclError) as err:messagebox.showerror('Marca',str(err),parent=w)
+  except (OSError,ValueError,RuntimeError,tk.TclError) as err:messagebox.showerror('Marca',str(err),parent=w)
  actions=ttk.Frame(body);actions.pack(fill='x',side='bottom',pady=(4,0))
  ttk.Button(actions,text='Guardar' if old else 'Crear marca',command=accept).pack(side='right')
  ttk.Button(actions,text='Cancelar',command=w.destroy).pack(side='right',padx=8)

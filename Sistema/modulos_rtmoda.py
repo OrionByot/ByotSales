@@ -55,7 +55,7 @@ def refresh():
    m=Modulo(ident,label,label,relative,portal_oechsle=portal,excel_comercial=not portal,porcentaje=100,legacy=True,automatico=False)
    MODULOS.append(m);INDEX[m.id]=m
   if MODULOS:save()
-def create(name,source,logo='',percentage=100,old=None,automatic=False,credential=None,hora='',proveedor_codigo=''):
+def create(name,source,logo='',percentage=100,old=None,automatic=False,credential=None,hora='',proveedor_codigo='',catalog_backup=None):
  name=name.strip();percentage=float(percentage)
  if not name or len(name)>60:raise ValueError('Indica un nombre válido.')
  if any(m.nombre.casefold()==name.casefold() and (not old or m.id!=old.id) for m in MODULOS):raise ValueError('Ya existe esa marca.')
@@ -82,6 +82,9 @@ def create(name,source,logo='',percentage=100,old=None,automatic=False,credentia
    guardar(usuario,clave,ident)
   elif not old or not leer(ident,old.legacy and not old.carpeta):raise ValueError('Completa el correo y contraseña de Oechsle.')
  m=Modulo(ident,name,name,folder,logo_name,portal_oechsle=source=='oechsle',excel_comercial=source=='excel',porcentaje=percentage,legacy=old.legacy if old else False,automatico=bool(automatic),hora_programada=hora,proveedor_codigo=proveedor_codigo)
+ if catalog_backup is not None:
+  from catalogo_portable import import_for_module
+  import_for_module(m,catalog_backup)
  if old:MODULOS[MODULOS.index(old)]=m
  else:MODULOS.append(m)
  INDEX[m.id]=m;save();return m

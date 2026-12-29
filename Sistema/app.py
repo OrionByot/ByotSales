@@ -462,7 +462,25 @@ class App:
         self.brand_logo=MarcaLogo(brandbar,self.module)
         self.brand_logo.pack(side='left',padx=(0,7))
         heading=ttk.Frame(brandbar);heading.pack(side='left')
-        ttk.Label(heading,text=self.module.nombre,style='BrandTitle.TLabel').pack(anchor='w')
+        self.brand_heading=ttk.Label(heading,text=self.module.nombre,style='BrandTitle.TLabel',takefocus=True,cursor='hand2')
+        self.brand_heading.pack(anchor='w')
+        self.brand_context=tk.Menu(brandbar,tearoff=False)
+        self.brand_context.add_command(label='Editar marca',command=self.edit_module)
+        self.brand_context.add_command(label='Importar respaldo',command=self.import_portable_catalog)
+        self.brand_context.add_command(label='Exportar respaldo',command=self.export_portable_catalog)
+        self.brand_context.add_separator()
+        from catalogo_tutorial import tutorial
+        self.brand_context.add_command(label='Tutorial',command=lambda:tutorial(self.root))
+        def show_context(event):
+            try:
+                x=event.x_root if event.type==tk.EventType.ButtonPress else self.brand_heading.winfo_rootx()
+                y=event.y_root if event.type==tk.EventType.ButtonPress else self.brand_heading.winfo_rooty()+self.brand_heading.winfo_height()
+                self.brand_context.tk_popup(x,y)
+            finally:self.brand_context.grab_release()
+            return 'break'
+        for widget in (self.brand_heading,self.brand_logo,heading):
+            widget.bind('<Button-3>',show_context,add='+')
+        self.brand_heading.bind('<Shift-F10>',show_context,add='+')
         picker=ttk.Frame(brandbar);picker.pack(side='left',padx=(12,0))
         self.brand_picker=picker
         selector=ttk.Menubutton(picker,text='Marcas',style='Compact.TMenubutton')
@@ -470,7 +488,7 @@ class App:
         menu=tk.Menu(selector,tearoff=False);selector.configure(menu=menu)
         for module in MODULOS:menu.add_command(label=module.nombre,command=lambda m=module.id:self.change_brand(m))
         ttk.Button(picker,text='+ Añadir marca o módulo',style='Compact.TButton',command=self.add_module).pack(side='left',padx=(0,4))
-        ttk.Button(picker,text='Editar',style='Compact.TButton',command=self.edit_module).pack(side='left')
+
         style.configure('BrandTitle.TLabel',font=('Segoe UI',14,'bold'))
         style.layout('Header.TNotebook.Tab',[('null',{'sticky':'nswe'})])
         tabs=ttk.Notebook(frame,style='Header.TNotebook');tabs.pack(fill='both',expand=True);self.tabs=tabs
@@ -487,6 +505,7 @@ class App:
         tabs.bind('<<NotebookTabChanged>>',sync_section,add='+')
         sync_section()
         self.build_view()
+        self.build_portable_catalog()
         if EXCEL_COMERCIAL:
             tabs.hide(self.auto)
             self.build_excel_comercial_import()
@@ -580,6 +599,32 @@ class App:
             self.start.set(end.replace(day=1).isoformat())
             self.end.set(end.isoformat())
 
+    def build_portable_catalog(self):
+        row=ttk.LabelFrame(self.imports,text='Catálogo y ficha de la marca',padding=8);row.pack(fill='x',pady=(0,8))
+        from catalogo_tutorial import tutorial
+        ttk.Button(row,text='Importar respaldo',command=self.import_portable_catalog).pack(side='left',padx=(0,6))
+        ttk.Button(row,text='Exportar respaldo',command=self.export_portable_catalog).pack(side='left',padx=(0,6))
+        ttk.Button(row,text='Tutorial',command=lambda:tutorial(self.root)).pack(side='left',padx=(0,6))
+        ttk.Button(row,text='Configurar marca',command=self.edit_module).pack(side='left')
+    def import_portable_catalog(self):
+        if self.connection_busy():messagebox.showwarning('Catálogo','Termina la actualización antes de importar el catálogo.',parent=self.root);return
+        path=filedialog.askopenfilename(parent=self.root,filetypes=[('Catálogo ByotSales','*.json *.xlsx'),('Excel','*.xlsx'),('JSON','*.json')])
+        if not path:return
+        from catalogo_portable import read_backup,counts,import_data
+        try:
+            data=read_backup(path);n=counts(data)
+            if not messagebox.askokcancel('Importar catálogo',f"{n['productos']} fichas, {n['reglas']} reglas y {n['tipos']} tipos. Se conservarán tus ventas y correcciones.",parent=self.root):return
+            result=import_data(self.db,data,reclassificar=not self.excel_comercial);self.refresh()
+            messagebox.showinfo('Catálogo importado',f"Se importó el respaldo. Clasificaciones actualizadas: {result['clasificaciones_actualizadas']}. Ventas y reportes intactos.",parent=self.root)
+        except (ValueError,OSError,sqlite3.Error,RuntimeError) as error:messagebox.showerror('Catálogo',str(error),parent=self.root)
+    def export_portable_catalog(self):
+        from catalogo_portable import export_data,write_backup
+        path=filedialog.asksaveasfilename(parent=self.root,defaultextension='.xlsx',initialfile=self.module.id+'-catalogo.xlsx',filetypes=[('Excel editable','*.xlsx'),('JSON portable','*.json')])
+        if not path:return
+        try:
+            write_backup(path,export_data(self.db))
+            messagebox.showinfo('Respaldo listo','Incluye únicamente fichas y clasificaciones. Consérvalo en privado.',parent=self.root)
+        except (ValueError,OSError,sqlite3.Error) as error:messagebox.showerror('Catálogo',str(error),parent=self.root)
     def build_excel_comercial_import(self):
         ttk.Label(self.imports,text='Importar ventas de Excel',style='Title.TLabel').pack(anchor='w',pady=(0,8))
         ttk.Label(self.imports,text='Usa el Excel comercial compatible (.xlsx). Puedes dejar LÍNEA y MARCA vacías. Las filas con MARCA deben coincidir con el nombre del módulo. Cada marca mantiene sus datos separados.',wraplength=700).pack(anchor='w',pady=(0,14))

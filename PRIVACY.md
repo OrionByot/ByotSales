@@ -7,3 +7,4 @@ La carga manual no requiere una cuenta en un portal comercial. Si el operador co
 Los informes exportados pueden contener información comercial: quien los exporta decide dónde almacenarlos y con quién compartirlos. La desinstalación preserva los datos locales para evitar pérdidas accidentales. Los servicios de terceros (GitHub y Oechsle) tienen sus propias reglas de privacidad y uso.
 
 Al reportar un error, no publiques contraseñas, informes comerciales, bases de datos ni capturas con datos sensibles.
+Los respaldos de catálogo en JSON o Excel contienen únicamente fichas y clasificaciones de la marca y se guardan en la ubicación local elegida por el operador. Pueden contener información comercial y no deben subirse al repositorio público.

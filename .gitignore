@@ -30,3 +30,6 @@ backups/
 .venv/
 build/
 dist/
+# Private catalog backups
+*.byotsales-catalogo.json
+*.byotsales-catalogo.xlsx
