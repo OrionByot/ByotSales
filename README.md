@@ -1,12 +1,14 @@
 # ByotSales
 
-Aplicación libre de análisis de ventas y reportes comerciales, desarrollada por [OrionByot](https://github.com/OrionByot).
+Aplicación libre de análisis de ventas y reportes comerciales, creada por **Orinson Tuanama** ([OrionByot](https://github.com/OrionByot)).
 
 ## Descargas para Windows
 
-Consulta las [versiones publicadas](https://github.com/OrionByot/ByotSales/releases). Windows 10/11 de 64 bits está disponible. Windows 7, ordenadores de 32 bits, Linux y Android requieren compilaciones y validación propias.
+**[Descargar el instalador ligero de Windows (v2.10.1)](https://github.com/OrionByot/ByotSales/releases/download/v2.10.1/ByotSales-Setup-x64.exe)** — recomendado.
 
-**Aviso:** v2.10.0 tiene un error conocido al confirmar el proveedor en la conexión automática de Oechsle. La carga manual permanece disponible. El código fuente de la corrección v2.10.1 está en preparación para su compilación y publicación.
+[Instalador sin conexión](https://github.com/OrionByot/ByotSales/releases/download/v2.10.1/ByotSales-Setup-x64-Offline.exe) · [Todas las versiones](https://github.com/OrionByot/ByotSales/releases) · [Compilación verificada](https://github.com/OrionByot/ByotSales/actions/runs/52575542484).
+
+Windows 10/11 de 64 bits está disponible. Windows 7, ordenadores de 32 bits, Linux y Android requieren compilaciones y validación propias. La versión 2.10.1 corrige el error de validación del proveedor Oechsle de v2.10.0.
 
 ## Funciones
 
@@ -26,7 +28,7 @@ Consulta las [versiones publicadas](https://github.com/OrionByot/ByotSales/relea
 - [Instrucciones de compilación de Windows](WINDOWS-BUILD.md).
 - [Dependencias de terceros](DEPENDENCIAS.md).
 
-El código fuente se publica bajo [GNU General Public License v3.0 (GPL-3.0-only)](LICENSE). Copyright (c) 2026 OrionByot. Las dependencias de terceros conservan sus licencias originales. La primera distribución v2.10.0 antecede esta publicación del código; el flujo de construcción corresponde a v2.10.1.
+El código fuente se publica bajo [GNU General Public License v3.0 (GPL-3.0-only)](LICENSE). Copyright (c) 2026 Orinson Tuanama (OrionByot). Las dependencias de terceros conservan sus licencias originales. La primera distribución v2.10.0 antecede esta publicación del código; la versión v2.10.1 se construyó y verificó desde el código fuente publicado.
 
 ## Privacidad y firma de código
 
