@@ -37,7 +37,7 @@ def visual_class(base):
         self.rankings=groups(self.rankings)
         self.chart_context=groups(self.chart_context)
         detail=getattr(self,'_detail_original',[])
-        self.detail_results=apply_series(detail,self.price_mode,True) if enabled else detail
+        self.detail_results=apply_series(detail,self.price_mode,enabled)
         amount=self.kpis.get('precio_medio')
         self.cards['price'].set('-' if amount is None else f'S/ {amount:,.2f}')
         for i,(title,value,detail_text) in enumerate(self.kpi_rows):
@@ -525,7 +525,7 @@ def visual_class(base):
         if item not in items:return ''
         row=getattr(self,'detail_results',self.results)[items.index(item)]
         money=lambda n:'—' if n is None else f'S/ {n:,.2f}'
-        return row['periodo']+'\nFechas: '+(row.get('fechas_actuales') or 'Sin archivo disponible')+'\nVentas: '+money(row['soles'])+'\nUnidades: '+('—' if row['unidades'] is None else f"{row['unidades']:,.0f}")+'\nVentas base: '+money(row['base_soles'])+'\nUnidades base: '+('—' if row.get('base_unidades') is None else f"{row['base_unidades']:,.0f}")+('\nPrecio promedio con IGV actual: ' if self.price_with_igv else '\nPrecio promedio actual: ')+money(row.get('precio_medio'))+('\nPrecio promedio con IGV base: ' if self.price_with_igv else '\nPrecio promedio base: ')+money(row.get('precio_base'))+'\nCobertura: '+row['cobertura']
+        return row['periodo']+'\nFechas: '+(row.get('fechas_actuales') or 'Sin archivo disponible')+'\nVentas: '+money(row['soles'])+'\nUnidades: '+('—' if row['unidades'] is None else f"{row['unidades']:,.0f}")+'\nVentas base: '+money(row['base_soles'])+'\nUnidades base: '+('—' if row.get('base_unidades') is None else f"{row['base_unidades']:,.0f}")+('\nPrecio promedio con IGV actual: ' if self.price_with_igv else '\nPrecio promedio actual: ')+money(row.get('precio_medio'))+('\nPrecio promedio con IGV base: ' if self.price_with_igv else '\nPrecio promedio base: ')+money(row.get('precio_base'))+'\nCobertura: '+row['cobertura']+'\nFechas base: '+(row.get('fechas_base') or 'Sin datos')+'\nCobertura base: '+(row.get('base_cobertura') or 'Consultar periodo base')
 
     def apply_theme(self,save=True):
         global NAVY,BLUE,INK,MUTED,BG,LINE,BASE,BAR_SECONDARY
@@ -736,10 +736,21 @@ def visual_class(base):
             a=iso(self.start.get());b=iso(self.end.get())
             filters={k:v.get() for k,v in self.filters.items()};months=self.report_months();grain=self.detail_grain.get()
             rows=aggregate(self.db,a,b,grain,filters,months);k=sales_kpis(self.db,rows,grain,filters,months)
+            if self.is_custom_comparison():
+                from comparacion_panel import integrated_data
+                from app import ROOT
+                panel=integrated_data(self.db,ROOT,self.comparison_ranges(),grain,filters,rank_keys=())
+                labels={r['inicio']:r['periodo'] for r in rows}
+                rows=[dict(r,periodo=labels.get(r['inicio'],'Solo base: '+str(r.get('base_inicio') or ''))) for r in panel['results']]
+                k=panel['kpis']
+            elif self.active_history_offset()>1:
+                from curva_anual import rows_with_history
+                rows=list(rows_with_history(self.db,rows,a,b,grain,filters,months,self.active_history_offset()))
+
         except (ValueError,TypeError):return
         from modo_precio import apply_series
         self._detail_original=rows
-        if self.price_with_igv:rows=apply_series(rows,self.price_mode,True)
+        rows=apply_series(rows,self.price_mode,self.price_with_igv)
         from ancla_visual import capture_tree,restore_tree
         detail_anchor=capture_tree(self.grid)
         self.detail_results=rows;self.grid.delete(*self.grid.get_children())
@@ -761,7 +772,7 @@ def visual_class(base):
             ranges=self.comparison_ranges()
             self.rankings=apply_rankings(self.custom_panel['rankings'],self.price_mode,self.price_with_igv)
             for scope,keys in scopes:
-                data=integrated_data(self.db,ROOT,ranges,self.grain.get(),scope)
+                data=integrated_data(self.db,ROOT,ranges,self.grain.get(),scope,rank_keys=keys)
                 self.chart_context.update(apply_rankings({key:data['rankings'].get(key,[]) for key in keys},self.price_mode,self.price_with_igv))
             self.update_ranking_table();return
         ids=set()
@@ -774,7 +785,7 @@ def visual_class(base):
             from comparacion_historica import historical_snapshot,merge_historical
             self.rankings=apply_rankings(merge_historical(ranking_rows(self.db,ids,filters,False),self.history_snapshot,comparison),self.price_mode,self.price_with_igv)
             for scope,keys in scopes:
-                hist=historical_snapshot(self.db,self.results,self.start.get(),self.end.get(),self.grain.get(),scope,self.report_months(),self.active_history_offset())
+                hist=historical_snapshot(self.db,self.results,self.start.get(),self.end.get(),self.grain.get(),scope,self.report_months(),self.active_history_offset(),only=keys,include_totals=False) if comparison else {'ranks':{}}
                 ctx=merge_historical(ranking_rows(self.db,ids,scope,False,only=keys),hist,comparison)
                 self.chart_context.update(apply_rankings(ctx,self.price_mode,self.price_with_igv))
             self.update_ranking_table();return
@@ -806,7 +817,7 @@ def visual_class(base):
             choice=self.curve_grain.get();scale=resolve_grain(start,end,choice)
             if self.is_custom_comparison():
                 from comparacion_panel import integrated_data
-                self.trend_results=integrated_data(self.db,ROOT,self.comparison_ranges(),scale,scope)['results']
+                self.trend_results=integrated_data(self.db,ROOT,self.comparison_ranges(),scale,scope,rank_keys=())['results']
             else:
                 self.trend_results=curve_rows(self.db,start,end,choice,scope,self.report_months(),annual_history=not self.excel_comercial)
                 if self.active_history_offset()>1:
@@ -1083,7 +1094,7 @@ def visual_class(base):
         target=filedialog.asksaveasfilename(defaultextension='.csv',initialfile='ranking_ByotSales.csv')
         if not target:return
         with open(target,'w',encoding='utf-8-sig',newline='') as f:
-            writer=csv.writer(f);writer.writerow(['Desde',self.start.get(),'Hasta',self.end.get()]);writer.writerow(['Grupo',self.ranking_group.get(),'Métrica',self.table_metric.get()])
+            writer=csv.writer(f);writer.writerow(['Desde',self.start.get(),'Hasta',self.end.get()]);writer.writerow(['Grupo',self.ranking_group.get(),'Métrica',self.table_metric.get()]);writer.writerow(['Base',self.historical_base_label() if not self.is_custom_comparison() else self.base_start.get()+' al '+self.base_end.get()])
             months=self.report_months();writer.writerow(['Meses incluidos',', '.join(f'{y}-{m:02d}' for y,m in sorted(months)) if months else 'Todos dentro del rango'])
             writer.writerow(['Nombre','Actual','Base','Respecto_base_%','Variación_%','Participación_%','Clasificación'])
             safe=lambda v:"'"+v if isinstance(v,str) and (v.lstrip().startswith(('=','+','-','@')) or v.startswith(('\t','\r','\n'))) else v
@@ -1105,7 +1116,9 @@ def visual_class(base):
         for index,iid in enumerate(self.grid.get_children()):
             box=self.grid.bbox(iid,'importar')
             if not box or index>=len(rows):continue
-            row=rows[index];x,y,w,h=box
+            row=rows[index]
+            if not row.get('inicio'):continue
+            x,y,w,h=box
             button=ttk.Button(self.grid,text='Subir ZIP' if row['inicio']==row['fin'] else 'Subir un día',style='Upload.TButton',command=lambda row=dict(row):self.open_daily_import(row))
             button.place(x=x+3,y=y+1,width=max(25,w-6),height=max(20,h-2));self.import_buttons[iid]=button
 
@@ -1429,6 +1442,7 @@ def visual_class(base):
         brand=self.module.nombre
         if self.is_custom_comparison():
             from reporte_comparacion import write_comparison
+            from informe_interactivo import html_size_message
             try:self.comparison_ranges()
             except (ValueError,TypeError) as e:messagebox.showerror('Revisar periodos',str(e),parent=self.root);return
             if not self.refresh():return
@@ -1436,9 +1450,9 @@ def visual_class(base):
             if target:
                 try:write_comparison(target,dict(self.custom_panel,results=self.trend_results,kpis=self.kpis,rankings=self.rankings),{k:v.get() for k,v in self.filters.items()},layout=layout,brand=brand,palette=self.active_palette,source_excel=self.excel_comercial)
                 except (OSError,ValueError,TypeError) as e:messagebox.showerror('No se pudo guardar',str(e),parent=self.root);return
-                messagebox.showinfo('Reporte interactivo listo','Comparación guardada con ambos periodos, indicadores, curvas y rankings. Funciona sin internet.',parent=self.root)
+                messagebox.showinfo('Reporte interactivo listo','Comparación guardada con ambos periodos, indicadores, curvas y rankings. Funciona sin internet.\n\n'+html_size_message(target),parent=self.root)
             return
-        from informe_interactivo import report_data,write_report
+        from informe_interactivo import report_data,write_report,html_size_message
         try:
             from escala_visual import curve_rows,resolve_grain
             start=self.start.get().strip();end=self.end.get().strip();scope={k:v.get() for k,v in self.filters.items()}
@@ -1478,5 +1492,5 @@ def visual_class(base):
         if not target:return
         try:write_report(target,data,layout=layout)
         except (OSError,ValueError) as error:messagebox.showerror('No se pudo guardar',str(error),parent=self.root);return
-        messagebox.showinfo('Reporte interactivo listo','Documento guardado. Ábrelo con doble clic en tu navegador. Funciona sin internet y puedes compartir el archivo HTML.\n\nEs una copia del alcance elegido y sus referencias históricas. Si compartes el HTML, compartes todos los datos incluidos, no solo los que se ven con los filtros activos. Para ver ventas nuevas, vuelve a exportarlo.',parent=self.root)
+        messagebox.showinfo('Reporte interactivo listo',html_size_message(target)+'\n\nDocumento guardado. Ábrelo con doble clic en tu navegador. Funciona sin internet y puedes compartir el archivo HTML.\n\nEs una copia del alcance elegido y sus referencias históricas. Si compartes el HTML, compartes todos los datos incluidos, no solo los que se ven con los filtros activos. Para ver ventas nuevas, vuelve a exportarlo.',parent=self.root)
  return VisualApp

@@ -60,7 +60,7 @@ class ScrollRank:
         self.title.pack(side='left',fill='x',expand=True)
         self.canvas=tk.Canvas(self.frame,bg='white',height=height,width=220,highlightthickness=0)
         self.canvas.grid(row=1,column=0,sticky='nsew')
-        self.canvas._byot_card=self
+        self.canvas._byot_card=self;self.frame._byot_card=self
         self.scroll=ttk.Scrollbar(self.frame,orient='vertical' if axis=='y' else 'horizontal',command=self.scrollbar,style='Rank.Vertical.TScrollbar' if axis=='y' else 'Rank.Horizontal.TScrollbar')
         if interactive:
             self.scroll.grid(row=1,column=1,sticky='ns') if axis=='y' else self.scroll.grid(row=2,column=0,sticky='ew')

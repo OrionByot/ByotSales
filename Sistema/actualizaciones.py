@@ -339,6 +339,27 @@ class Updater:
         self.poll_job = None
         menu.add_command(label="Buscar actualizaciones…", command=lambda: self.check(True))
         self.restart_jobs()
+        if hasattr(self.root,'bind'):self.root.bind('<Destroy>',self._destroyed,add='+')
+
+    def _destroyed(self,event):
+        if event.widget is self.root:self.stop()
+
+    def stop(self):
+        self.running=False
+        for job in (self.start_job,self.poll_job):
+            if job is not None:
+                try:self.root.after_cancel(job)
+                except Exception:pass
+        self.start_job=self.poll_job=None
+        # Release a worker waiting for the GUI to process a prepared installer.
+        while not self.queue.empty():
+            try:kind,value,_=self.queue.get_nowait()
+            except queue.Empty:break
+            if kind=='prepared':value[3].set()
+
+    def schedule_poll(self):
+        if self.running and self.busy and self.poll_job is None:
+            self.poll_job=self.root.after(150,self.poll)
 
     def restart_jobs(self):
         # Switching brands may cancel the root's Tk callbacks. Re-arm the updater
@@ -350,7 +371,8 @@ class Updater:
                 except Exception:
                     pass
         self.start_job = None if self.started else self.root.after(2500, self.startup)
-        self.poll_job = self.root.after(150, self.poll)
+        self.poll_job = None
+        self.schedule_poll()
 
     def startup(self):
         self.start_job = None
@@ -358,6 +380,7 @@ class Updater:
         self.check(False)
 
     def check(self, manual):
+        if not self.running:return
         if self.busy:
             if manual:messagebox.showinfo("Actualizaciones", "Consulta en curso. Espera unos segundos.", parent=self.root)
             return
@@ -375,6 +398,7 @@ class Updater:
             except Exception as error:
                 self.queue.put(("error", error, manual))
         threading.Thread(target=work, daemon=True).start()
+        self.schedule_poll()
 
     def poll(self):
         self.poll_job = None
@@ -389,12 +413,11 @@ class Updater:
                 self.present(value, manual)
             elif kind == "prepared":
                 self.launch(value)
-            elif kind == "error" and manual:
+            elif kind == "error":
                 self.last_ok=False
-                messagebox.showinfo("Actualizaciones", str(value) if isinstance(value, UpdateError)
+                if manual:messagebox.showinfo("Actualizaciones", str(value) if isinstance(value, UpdateError)
                                     else "Error al consultar o verificar la actualización.", parent=self.root)
-        if self.running:
-            self.poll_job = self.root.after(150, self.poll)
+        self.schedule_poll()
 
     def present(self, release, manual):
         if release is None:
@@ -417,10 +440,12 @@ class Updater:
                     path, digest = prepare(release, Path(folder), confirmed=True)
                     done = threading.Event()
                     self.queue.put(("prepared", (path, digest, release.version, done), True))
-                    done.wait()
+                    while not done.wait(.25):
+                        if not self.running and not getattr(self,'installer_running',False):break
             except Exception as error:
                 self.queue.put(("error", error, True))
         threading.Thread(target=work, daemon=True).start()
+        self.schedule_poll()
 
     def launch(self, prepared):
         path, digest, version, done = prepared
@@ -439,6 +464,7 @@ class Updater:
             # The installer has its own UI and process guard; never force-close a
             # busy application or invoke an unattended installation.
             proc = subprocess.Popen([str(path)], cwd=str(path.parent))
+            self.installer_running=True
             self.running = False
             self.root.destroy()
             # Keep the verified installer available while it is running; Windows

@@ -12,6 +12,10 @@ def stop_states(db):
 
 def display_states(db,rows):
     if not rows:return []
+    if any(not r.get('inicio') or not r.get('fin') for r in rows):
+        valid=[r for r in rows if r.get('inicio') and r.get('fin')]
+        labels=iter(display_states(db,valid))
+        return [next(labels) if r.get('inicio') and r.get('fin') else 'Solo periodo base' for r in rows]
     first=min(r['inicio'] for r in rows);last=max(r['fin'] for r in rows)
     # Three reads for the visible table rather than up to three for every period.
     records=list(db.execute('SELECT * FROM estados_actualizacion WHERE inicio<=? AND fin>=? ORDER BY actualizado DESC',(last,first)))

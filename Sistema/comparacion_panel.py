@@ -57,14 +57,14 @@ def _comparison_curve(db,rows,grain):
     return rows
 
 
-def integrated_data(db,root,ranges,grain,filters=None):
+def integrated_data(db,root,ranges,grain,filters=None,rank_keys=None):
     from app import aggregate,selected_reports
     from calidad import sales_kpis
-    r=validate_periods(ranges);local=comparison_data(db,r,filters);data=local;cache=comparison_path(root,r);paired=False
+    r=validate_periods(ranges);local=comparison_data(db,r,filters,rank_keys=rank_keys);data=local;cache=comparison_path(root,r);paired=False
     if not local['comparable'] and cache.exists():
         aux=open_comparison_db(db,cache)
         try:
-            saved=comparison_data(aux,r,filters,True)
+            saved=comparison_data(aux,r,filters,True,rank_keys=rank_keys)
             if saved['current']['days']:data=saved;paired=True
         finally:aux.close()
     current=_comparison_curve(db,aggregate(db,r['inicio'],r['fin'],grain,filters),grain)

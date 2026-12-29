@@ -35,7 +35,7 @@ def figures(cents,units,days,expected,verified,source):
     share=split_cents(cents)[0] if cents is not None else None
     return dict(sales=cents/100 if cents is not None else None,units=units,price=cents/100/units if cents is not None and units>0 else None,share=share/100 if share is not None else None,income=None,per_day=cents/100/days if cents is not None and days else None,days=days,expected=expected,complete=days==expected,verified=verified,source=source)
 
-def comparison_data(db,ranges,filters=None,paired=False):
+def comparison_data(db,ranges,filters=None,paired=False,rank_keys=None):
     from app import selected_reports
     from filtros import sql_filters
     from panel import ranking_rows
@@ -65,7 +65,7 @@ def comparison_data(db,ranges,filters=None,paired=False):
         if ids:
             counts=db.execute('SELECT COUNT(DISTINCT CASE WHEN v.'+prefix+'unidades!=0 OR v.'+prefix+'centimos!=0 THEN v.sku END),COUNT(DISTINCT CASE WHEN v.'+prefix+'unidades!=0 OR v.'+prefix+'centimos!=0 THEN v.tienda END) FROM ventas v LEFT JOIN productos p ON p.sku=v.sku WHERE '+where,args).fetchone()
         out[label].update(sku=counts[0],tiendas=counts[1],reportes=len(reps),conciliados=sum(bool(rep['conciliado']) for rep in reps))
-        ranks[label]=ranking_rows(db,ids,filters,paired and label=='base')
+        ranks[label]=ranking_rows(db,ids,filters,paired and label=='base',only=rank_keys)
         if paired and label=='base':
             for group,rows in ranks[label].items():
                 for row in rows:row['total']=row['base'];row['unidades']=row['base_unidades'];row['precio_medio']=row['precio_base']

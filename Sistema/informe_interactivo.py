@@ -4,6 +4,11 @@ from pathlib import Path
 from datetime import datetime,timezone,timedelta
 
 def report_data(db,start,end,grain,filters=None,months=None,history_years=0):
+    from lectura_temporal import read_pass
+    with read_pass(db):
+        return _report_data(db,start,end,grain,filters,months,history_years)
+
+def _report_data(db,start,end,grain,filters=None,months=None,history_years=0):
     filters={k:list(v) if isinstance(v,(tuple,set)) else v for k,v in (filters or {}).items()}
     from app import aggregate,selected_reports,iso
     from calidad import sales_kpis
@@ -47,13 +52,24 @@ def report_data(db,start,end,grain,filters=None,months=None,history_years=0):
     unavailable=[{'inicio':row[0],'fin':row[1]} for row in db.execute('SELECT inicio,fin FROM reports WHERE activo=1 AND inicio<=? AND fin>=? AND (inicio<? OR fin>?)',(end,start,start,end))]
     return {'intervalos_sin_desglose':unavailable,'dias_cero_base':paired_zero_dates(db,start,end,months),'dias_cero_verificados':sorted(d.isoformat() for d in verified_zero_days(db,start,end,months)),'fecha_corte':date.today().isoformat(),'historico_anual':history,'historico_multianual':histories,'version':'2.2','grain_summary':grain,'desde':start,'hasta':end,'escala':grain,'filtros':filters or {},'meses':sorted(f'{y}-{m:02d}' for y,m in months) if months else [],'generado':datetime.now(timezone(timedelta(hours=-5))).strftime('%d/%m/%Y %H:%M (Lima)'),'filas':rows,'kpis':kpis,'rankings':ranks,'reportes':sources,'columnas':columns,'movimientos':records}
 
+def pack_payload(data):
+    raw=json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode('utf-8')
+    compressed=base64.b64encode(gzip.compress(raw,compresslevel=9,mtime=0))
+    if len(compressed)<len(raw):return 'gzip-base64',compressed.decode('ascii')
+    payload=raw.decode('utf-8').replace('&','\\u0026').replace('<','\\u003c').replace('>','\\u003e').replace('\u2028','\\u2028').replace('\u2029','\\u2029')
+    return 'json',payload
+
+def html_size_message(path):
+    size=Path(path).stat().st_size
+    msg=f'Tama\u00f1o del archivo: {size/1_000_000:.2f} MB.'
+    if size>=10_000_000:
+        msg+='\nSupera el l\u00edmite de 10 MB para el visor de WhatsApp. Puedes compartirlo por otro medio o exportar un periodo o selecci\u00f3n menor.'
+    return msg
+
 def write_report(path,data,layout='escritorio'):
     data=dict(data,layout=layout)
     if layout not in ('escritorio','movil','adaptable'):raise ValueError('Formato desconocido')
-    payload=json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(',',':')).replace('&','\\u0026').replace('<','\\u003c').replace('>','\\u003e').replace('\u2028','\\u2028').replace('\u2029','\\u2029')
-    compressed=base64.b64encode(gzip.compress(payload.encode('utf-8'),compresslevel=9,mtime=0)).decode('ascii')
-    encoding='gzip-base64' if len(compressed)<len(payload.encode('utf-8')) else 'json'
-    if encoding=='gzip-base64':payload=compressed
+    encoding,payload=pack_payload(data)
     template=Path(__file__).with_name('plantilla_reporte.html').read_text(encoding='utf-8')
     decoder=Path(__file__).with_name('report_unpack.js').read_text(encoding='utf-8')
     engine=Path(__file__).with_name('reporte_motor.js').read_text(encoding='utf-8')

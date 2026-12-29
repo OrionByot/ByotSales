@@ -5,7 +5,7 @@ from filtros import sql_filters
 from puntos import period_dates
 
 
-def historical_snapshot(db,rows,start,end,grain,scope,months,years):
+def historical_snapshot(db,rows,start,end,grain,scope,months,years,only=None,include_totals=True):
     bounds=prior_bounds(start,end,years)
     empty=dict(covered=0,expected=0,complete=False,dates='',ranks={},sales=None,units=None,price=None,price_sales=None,price_units=None)
     if not bounds:return empty
@@ -26,12 +26,13 @@ def historical_snapshot(db,rows,start,end,grain,scope,months,years):
         local=list(ids);where='v.report_id IN ('+','.join('?' for _ in ids)+')'+sql_filters(scope,local)
         parts.append(f"""SELECT v.sku,v.tienda,CASE WHEN UPPER(TRIM(COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha'))) IN ('POLO','POLOS') THEN 'Sin clasificar' ELSE COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha') END linea,COALESCE(NULLIF(v.modelo,''),'Sin clasificar') modelo,COALESCE(NULLIF(v.color,''),'Sin clasificar') color,COALESCE(NULLIF(v.talla,''),'Sin clasificar') talla,COALESCE(NULLIF(p.estilo,''),NULLIF(v.modelo,''),'Sin clasificar') familia,v.{p}unidades u,v.{p}centimos c FROM ventas v LEFT JOIN productos p ON p.sku=v.sku WHERE """+where)
         args.extend(local)
-    groups=('tienda','linea','modelo','color','talla','familia')
+    groups=tuple(k for k in ('tienda','linea','modelo','color','talla','familia') if only is None or k in only)
     if not parts:return dict(result,sales=0,units=0,ranks={key:[] for key in groups},price_sales=0,price_units=0)
     raw=' UNION ALL '.join(parts)
     grouped='WITH history AS ('+raw+'), grouped AS (SELECT sku,tienda,SUM(u) u,SUM(c) c FROM history GROUP BY sku,tienda) '
-    c,u,pc,pu=db.execute(grouped+"SELECT COALESCE(SUM(c),0),COALESCE(SUM(u),0),COALESCE(SUM(CASE WHEN c>0 AND u>0 THEN c END),0),COALESCE(SUM(CASE WHEN c>0 AND u>0 THEN u END),0) FROM grouped",args).fetchone()
-    result.update(sales=c/100,units=u,price=pc/100/pu if pu else None,price_sales=pc/100,price_units=pu)
+    if include_totals:
+        c,u,pc,pu=db.execute(grouped+"SELECT COALESCE(SUM(c),0),COALESCE(SUM(u),0),COALESCE(SUM(CASE WHEN c>0 AND u>0 THEN c END),0),COALESCE(SUM(CASE WHEN c>0 AND u>0 THEN u END),0) FROM grouped",args).fetchone()
+        result.update(sales=c/100,units=u,price=pc/100/pu if pu else None,price_sales=pc/100,price_units=pu)
     for key in groups:
         q='WITH history AS ('+raw+'), grouped AS (SELECT '+key+' etiqueta,sku,tienda,SUM(c) c,SUM(u) u FROM history GROUP BY etiqueta,sku,tienda) '
         result['ranks'][key]=[dict(etiqueta=r[0],total=r[1]/100,unidades=r[2],precio_medio=r[3]) for r in db.execute(q+"SELECT etiqueta,SUM(c),SUM(u),SUM(CASE WHEN c>0 AND u>0 THEN c END)/100.0/SUM(CASE WHEN c>0 AND u>0 THEN u END) FROM grouped GROUP BY etiqueta",args)]

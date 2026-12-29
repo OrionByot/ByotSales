@@ -60,6 +60,7 @@ class Classifier:
         self.catalog={r['sku']:dict(r) for r in db.execute('SELECT * FROM catalogo')}
         self.rules=[dict(r) for r in db.execute('SELECT * FROM reglas_clasificacion WHERE activo=1')]
         for r in self.rules:r['_pattern']=re.compile(r'(?<!\w)'+re.escape(r['patron'])+r'(?!\w)') if r['modo']=='Palabra/frase' else None
+        self.rules_by_field={field:[r for r in self.rules if r['campo']==field] for field in FIELDS}
         self.cache={};self.details={}
         self.product_types={r[0]:tuple(r)[1:] for r in db.execute('SELECT sku,linea,estilo,descripcion FROM productos')}
     def resolve(self,sku,description):
@@ -68,7 +69,7 @@ class Classifier:
         if key in self.cache:return self.cache[key]
         values=list(classify(description)[:4]);sources={f:'Inferencia' for f in FIELDS};text=norm(description);conflicts=[]
         for i,field in enumerate(FIELDS):
-            candidates=[r for r in self.rules if r['campo']==field and (bool(r['_pattern'].search(text)) if r['_pattern'] else matches(text,r['patron'],r['modo']))]
+            candidates=[r for r in self.rules_by_field[field] if (bool(r['_pattern'].search(text)) if r['_pattern'] else matches(text,r['patron'],r['modo']))]
             if candidates:
                 score=max((r['prioridad'],len(r['patron'])) for r in candidates);best=[r for r in candidates if (r['prioridad'],len(r['patron']))==score]
                 if len({r['valor'] for r in best})==1:values[i]=best[0]['valor'];sources[field]='Regla: '+best[0]['id']
@@ -101,8 +102,10 @@ def reclassify(db,skus=None):
             batch=keys[start:start+500]
             rows.extend(db.execute('SELECT DISTINCT sku,descripcion FROM ventas WHERE sku IN ('+','.join('?' for _ in batch)+')',batch).fetchall())
     for r in rows:
-        values=engine.resolve(r['sku'],r['descripcion']);old=db.execute('SELECT categoria,modelo,talla,color,revision FROM ventas WHERE sku=? AND descripcion=? LIMIT 1',(r['sku'],r['descripcion'])).fetchone()
-        if tuple(old)!=values:db.execute('UPDATE ventas SET categoria=?,modelo=?,talla=?,color=?,revision=? WHERE sku=? AND descripcion=?',(*values,r['sku'],r['descripcion']));changed+=1
+        values=engine.resolve(r['sku'],r['descripcion'])
+        # Older versions can contain inconsistent fields in other matching rows.
+        updated=db.execute('UPDATE ventas SET categoria=?,modelo=?,talla=?,color=?,revision=? WHERE sku=? AND descripcion IS ? AND (categoria IS NOT ? OR modelo IS NOT ? OR talla IS NOT ? OR color IS NOT ? OR revision IS NOT ?)',(*values,r['sku'],r['descripcion'],*values))
+        if updated.rowcount:changed+=1
     engine.persist(db);return changed
 
 def snapshot(db,action):
@@ -121,6 +124,30 @@ def save_overrides(db,rows):
         snapshot(db,'Corrección de productos')
         db.executemany('INSERT OR REPLACE INTO catalogo(sku,categoria,modelo,talla,color) VALUES(?,?,?,?,?)',clean)
         return reclassify(db,skus=[r[0] for r in clean])
+
+def import_reviewed_csv(db,rows):
+    """Apply only edited cells; unchanged exported classifications stay inferred."""
+    seen=set();changes=[]
+    def clean(value):return '' if value in (None,'','Sin clasificar') else str(value).strip()
+    for incoming in rows:
+        sku=str(incoming.get('sku','')).strip()
+        if not sku:raise ValueError('Falta el SKU del producto.')
+        if sku in seen:raise ValueError('El CSV contiene un SKU repetido: '+sku)
+        seen.add(sku)
+        source=db.execute("""SELECT v.categoria,v.modelo,v.talla,v.color FROM ventas v JOIN reports r ON r.id=v.report_id
+                             WHERE v.sku=? ORDER BY r.activo DESC,v.report_id DESC,v.descripcion LIMIT 1""",(sku,)).fetchone()
+        existing=db.execute('SELECT * FROM catalogo WHERE sku=?',(sku,)).fetchone()
+        result={'sku':sku};edited=False
+        for f in FIELDS:
+            value=clean(incoming.get(f));old=clean(source[f]) if source else clean(existing[f]) if existing else ''
+            # The CSV writer escapes formula-like values for Excel.
+            if value.startswith("'") and value[1:]==old:value=old
+            changed=value!=old
+            result[f]=value if changed else clean(existing[f]) if existing else ''
+            edited|=changed
+        if edited:changes.append(result)
+    return save_overrides(db,changes) if changes else 0
+
 
 def save_rule(db,raw):
     import uuid

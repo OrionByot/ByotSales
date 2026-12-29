@@ -66,7 +66,7 @@ class DeltaPanel:
         self._pending=None
         self._region_job=None
         self._view_y=None
-        self.snapshot={}
+        self.snapshot={};self._keyboard_cards={};self._keyboard_metrics={}
         controls=ttk.Frame(parent,padding=(14,7));controls.pack(fill='x')
         self.note_label=ttk.Label(controls,textvariable=self.note,wraplength=1000)
         controls.columnconfigure(0,weight=1)
@@ -157,34 +157,80 @@ class DeltaPanel:
 
     def _hover_rows(self,canvas,targets,units,key):
         from detalles import bind_hover
+        from keyboard_nav import bind_rank_keyboard,move_to_card
+        from types import SimpleNamespace
         def hovered():
             x=canvas.winfo_pointerx()-canvas.winfo_rootx()
             y=canvas.winfo_pointery()-canvas.winfo_rooty()
             row=next((r for left,top,right,bottom,r in targets if left<=x<=right and top<=y<=bottom),None)
             return self._detail(row,units,key) if row else ''
         bind_hover(canvas,hovered)
+        canvas._delta_focus=('chart',key);canvas._kb_axis='x' if key=='tienda' else 'y'
+        self._keyboard_cards[key]=canvas
+        if canvas.master is not None:canvas.master._byot_card=SimpleNamespace(canvas=canvas)
+        def show(row,rect):
+            x1,y1,x2,y2=rect
+            canvas._rt_keyboard_tip(lambda:self._detail(row,units,key),None,
+                lambda:(canvas.winfo_rootx()+round((x1+x2)/2),canvas.winfo_rooty()+round((y1+y2)/2)))
+        bind_rank_keyboard(canvas,targets,lambda row:self.app.chart_filter(key,row['name']),show,canvas._rt_hide_keyboard_tip)
+        metric=self._keyboard_metrics.get(key)
+        if metric is not None:
+            metric._byot_card_selector=True;canvas._byot_metric_selector=metric
+            def metric_move(event):
+                if event.keysym=='Down':
+                    canvas.focus_force()
+                    def enter():
+                        if canvas.focus_get() is canvas:canvas._kb_engaged=True;canvas._kb_painter(True)
+                    canvas.after_idle(enter)
+                else:move_to_card(canvas,event.keysym)
+                return 'break'
+            for direction in ('Up','Down','Left','Right'):metric.bind('<KeyPress-'+direction+'>',metric_move)
 
     def toggle_chart_metric(self,key):
         self.units_by_chart[key]=not self.units_by_chart[key]
         self.request_render()
 
     def _metric_button(self,frame,key,units):
-        return ttk.Button(frame,text='Ver soles' if units else 'Ver unidades',width=13,
+        button=ttk.Button(frame,text='Ver soles' if units else 'Ver unidades',width=13,
                           style='Compact.TButton',command=lambda:self.toggle_chart_metric(key))
+        button._delta_focus=('metric',key);self._keyboard_metrics[key]=button
+        return button
+
+    def _restore_keyboard(self,state):
+        if state is None or self.app.pages.select()!=str(self.frame):return
+        kind,key,label,engaged=state
+        target=(self._keyboard_metrics if kind=='metric' else self._keyboard_cards).get(key)
+        if target is None or not target.winfo_exists():return
+        if kind=='chart':
+            target._kb_restore_pending=(label,engaged)
+            target._kb_label=label;target._kb_engaged=engaged
+        target.focus_force()
+        if kind=='chart':
+            def restore():
+                if target.winfo_exists() and target.focus_get() is target:
+                    target._kb_label=label;target._kb_engaged=engaged;target._kb_painter(True)
+            target.after_idle(restore)
 
     def render(self):
         from temas import palette_for
         a=self.app;a.show_filter_reset(self.live_reset);k=getattr(a,'kpis',{})
         pal=getattr(a,'active_palette',None) or palette_for(a.theme_choice.get(),a.vision_choice.get())
         self.scroll.configure(background=pal['bg']);self.hint.configure(text='Rojo: caída · Verde: aumento · Prioridad: elementos que acumulan al menos 80% de cada cambio. Pulsa una barra para filtrar.')
+        refs=(k,a.rankings if hasattr(a,'rankings') else None,getattr(a,'chart_context',None))
+        signature=(tuple(id(r) for r in refs),tuple(self.units_by_chart.items()),self.scroll.winfo_width(),tuple(pal.items()))
+        if getattr(self,'_render_signature',None)==signature:return
+        self._render_signature=signature;self._render_refs=refs
+        focus=self.frame.focus_get();info=getattr(focus,'_delta_focus',None)
+        restore=(info[0],info[1],getattr(focus,'_kb_label',None),getattr(focus,'_kb_engaged',False)) if info and getattr(a.root,'_byot_keyboard_active',False) else None
         self.remember_view()
         self._queue_region()
+        self._keyboard_cards={};self._keyboard_metrics={}
         for child in self.body.winfo_children():child.destroy()
         self.snapshot={}
-        if not (k.get('base_anio_anterior') or k.get('base_historica')) or not k.get('base_comparable'):
-            self.note.set('Sin comparación anual válida. '+(k.get('motivo_base') or 'Selecciona un periodo con datos comparables.'))
+        if not (k.get('base_anio_anterior') or k.get('base_historica') or a.is_custom_comparison()) or not k.get('base_comparable'):
+            self.note.set('Sin comparación válida. '+(k.get('motivo_base') or 'Selecciona un periodo con datos comparables.'))
             self._cards(pal,False,None,None,None,None,2)
-            self._bind_wheel(self.body)
+            self._bind_wheel(self.body);self._restore_keyboard(restore)
             return
         actual,previous=k.get('ventas'),k.get('ventas_base')
         if actual is None or previous is None:
@@ -221,7 +267,7 @@ class DeltaPanel:
                 if wide:self._stores(frame,data,units,pal)
                 else:self._chart(frame,key,data,units,pal,cols)
         self._bind_wheel(self.body)
-        self._queue_region()
+        self._queue_region();self._restore_keyboard(restore)
 
     def _priority_summary(self,frame,key,data,units,pal,cols):
         info=data['priorities'];box=ttk.Frame(frame);box.pack(fill='x',pady=(1,4))
@@ -271,6 +317,10 @@ class DeltaPanel:
             label.pack(anchor='w',padx=10)
             card.bind('<Configure>',lambda e,l=label:l.configure(wraplength=max(130,e.width-22)))
             tk.Label(card,text=caption,bg=pal['card'],fg=pal['muted'],font=('Segoe UI',9),wraplength=205,justify='left').pack(anchor='w',padx=10,pady=(2,8))
+            from detalles import bind_card
+            card._delta_focus=('summary',i);self._keyboard_cards[i]=card
+            bind_card(card,lambda name=name,value=value,caption=caption:(name,value+'\\n'+caption))
+
 
     def _empty_chart(self,frame,text,height,pal):
         c=tk.Canvas(frame,height=height,bg=pal['card'],highlightthickness=0)
@@ -302,13 +352,14 @@ class DeltaPanel:
                 d=r['delta'];xx=10+step*(i+.5);yy=pos(d);bw=min(step*.56,45);tag=f'store_{i}'
                 color=pal['red'] if d<0 else pal['green']
                 self.app.chart_frame(chart,'tienda',{'etiqueta':r['name']},(10+step*i+2,8,10+step*(i+1)-2,210))
-                targets.append((10+step*i,8,10+step*(i+1),210,r))
+                targets.append((10+step*i,8,10+step*(i+1),210,dict(r,etiqueta=r['name'])))
                 chart.create_rectangle(xx-bw/2,min(yy,zero),xx+bw/2,max(yy,zero),fill=color,outline='',tags=tag)
                 chart.create_text(xx,yy+12 if d<0 else yy-12,text=fmt(d,units,True),fill=color,font=('Segoe UI',8,'bold'),width=step-1,tags=tag)
                 chart.create_text(xx,173,text=r['name'],fill=pal['ink'],font=('Segoe UI',8),anchor='n',width=max(20,step-4),tags=tag)
                 chart.tag_bind(tag,'<Button-1>',lambda e,r=r:self.app.chart_filter('tienda',r['name']))
                 chart.tag_bind(tag,'<Enter>',lambda e:chart.configure(cursor='hand2'))
                 chart.tag_bind(tag,'<Leave>',lambda e:chart.configure(cursor=''))
+            if chart.focus_get() is chart:chart._kb_painter(True)
         chart.bind('<Configure>',draw)
 
     def _extra_selected(self,key,shown,group):
@@ -342,7 +393,7 @@ class DeltaPanel:
                 tag='change_'+str(i)
                 color=pal['red'] if delta<0 else pal['green']
                 self.app.chart_frame(can,key,{'etiqueta':r['name']},(4,y-11,w-4,y+11))
-                targets.append((0,y-13,w,y+13,r))
+                targets.append((0,y-13,w,y+13,dict(r,etiqueta=r['name'])))
                 label=r['name'];size=max(11,int(w*.25/7))
                 label=label if len(label)<=size else label[:size-1]+'…'
                 can.create_text(9,y,text=label,fill=pal['ink'],anchor='w',font=('Segoe UI',9),tags=(tag,))
@@ -351,4 +402,5 @@ class DeltaPanel:
                 can.tag_bind(tag,'<Button-1>',lambda e,r=r:self.app.chart_filter(key,r['name']))
                 can.tag_bind(tag,'<Enter>',lambda e:can.configure(cursor='hand2'))
                 can.tag_bind(tag,'<Leave>',lambda e:can.configure(cursor=''))
+            if can.focus_get() is can:can._kb_painter(True)
         can.bind('<Configure>',draw)

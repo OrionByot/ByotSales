@@ -162,14 +162,21 @@ class UpdaterTests(unittest.TestCase):
         owner = types.SimpleNamespace(root=Root())
         menu = Menu()
         instance = updater.install(owner, menu)
-        self.assertEqual(len(owner.root.jobs), 2)
+        self.assertEqual(len(owner.root.jobs), 1)
         self.assertEqual(menu.commands[0]["label"], "Buscar actualizaciones…")
         other_menu = Menu()
         self.assertIs(updater.install(owner, other_menu), instance)
-        self.assertEqual(len(owner.root.jobs), 2)
+        self.assertEqual(len(owner.root.jobs), 1)
         instance.started = True
         updater.install(owner, Menu())
+        self.assertEqual(len(owner.root.jobs), 0)
+        instance.busy=True
+        instance.schedule_poll()
         self.assertEqual(len(owner.root.jobs), 1)
+        instance.schedule_poll()
+        self.assertEqual(len(owner.root.jobs), 1)
+        instance.stop()
+        self.assertEqual(len(owner.root.jobs), 0)
 
 
 if __name__ == "__main__":

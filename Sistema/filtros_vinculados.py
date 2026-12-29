@@ -60,6 +60,17 @@ def refresh_linked_filters(owner,start,end,months=None):
     if getattr(owner,'is_custom_comparison',lambda:False)():
         ranges=owner.comparison_ranges();extra=[(ranges['base_inicio'],ranges['base_fin'])]
     ids=report_ids(owner.db,start,end,months,extra)
+    offset=getattr(owner,'active_history_offset',lambda:1)()
+    if not extra and offset>1:
+        from curva_anual import prior_bounds,candidates,choose
+        from periodos import period_days
+        bounds=prior_bounds(start,end,offset)
+        if bounds:
+            earlier=None if months is None else {(y-offset,m) for y,m in months}
+            selected,covered=choose(candidates(owner.db,*bounds),*bounds,'A\u00f1o',earlier)
+            if covered==len(period_days(*bounds,earlier)):
+                ids=sorted(set(ids)|{r['id'] for r in selected if r['id']})
+
     choices,selected,removed=linked_choices(owner.db,ids,selections,getattr(owner,'_changed_filter',None),load_options=load_options)
     owner._changed_filter=None
     for key,box in owner.filter_boxes.items():

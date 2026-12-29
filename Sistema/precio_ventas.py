@@ -13,6 +13,18 @@ def precio_positivo(db, where, args, prefijo=''):
     return (centimos/100/unidades if unidades else None, centimos/100, unidades)
 
 
+def precios_positivos(db,where,args):
+    """Current and base in one exact SKU/store grouping pass."""
+    row=db.execute(f"""WITH g AS (
+        SELECT SUM(v.centimos) c,SUM(v.unidades) u,SUM(v.base_centimos) bc,SUM(v.base_unidades) bu
+        FROM ventas v LEFT JOIN productos p ON p.sku=v.sku WHERE {where} GROUP BY v.sku,v.tienda
+    ) SELECT COALESCE(SUM(CASE WHEN c>0 AND u>0 THEN c END),0),
+             COALESCE(SUM(CASE WHEN c>0 AND u>0 THEN u END),0),
+             COALESCE(SUM(CASE WHEN bc>0 AND bu>0 THEN bc END),0),
+             COALESCE(SUM(CASE WHEN bc>0 AND bu>0 THEN bu END),0) FROM g""",args).fetchone()
+    c,u,bc,bu=row
+    return (c/100/u if u else None,c/100,u),(bc/100/bu if bu else None,bc/100,bu)
+
 def totales_y_precios(db, where, args):
     """One pass through SKU/store groups, preserving net and positive-price measures."""
     values=db.execute(f"""WITH grupos AS (

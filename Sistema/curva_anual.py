@@ -23,6 +23,10 @@ def prior_bounds(start,end,years=1):
     return shifted(a),shifted(b,b>a and b.day==monthrange(b.year,b.month)[1])
 
 def candidates(db,start,end):
+    from lectura_temporal import memo
+    return [dict(r) for r in memo(db,('historical_candidates',start,end),lambda:_candidates(db,start,end))]
+
+def _candidates(db,start,end):
     from calidad import comparison_info
     result=[]
     for r in db.execute("""SELECT * FROM reports WHERE activo=1
@@ -51,16 +55,20 @@ def choose(pool,start,end,grain,months=None):
                 eligible.append((r,len(days)))
     eligible.sort(key=lambda t:(t[0]['fin'],t[0]['inicio'],t[0]['id'],t[0]['source']))
     ends=[r['fin'] for r,_ in eligible]
-    scores=[(0,0,0,0)]; chosen=[[]]
+    scores=[(0,0,0,0)]; links=[None]
     for i,(r,n) in enumerate(eligible):
         j=bisect_left(ends,r['inicio'],0,i)
         prev=scores[j]
         score=(prev[0]+n,prev[1]+(n if r['source'] in ('actual','actual_zero') else 0),prev[2]-1,prev[3]+r['id'])
         if score>scores[-1]:
-            scores.append(score);chosen.append(chosen[j]+[r])
+            scores.append(score);links.append((j,r))
         else:
-            scores.append(scores[-1]);chosen.append(chosen[-1])
-    return chosen[-1],scores[-1][0]
+            scores.append(scores[-1]);links.append(None)
+    chosen=[];i=len(eligible)
+    while i:
+        if links[i] is None:i-=1
+        else:i,r=links[i];chosen.append(r)
+    return list(reversed(chosen)),scores[-1][0]
 
 def rows_with_history(db,rows,start,end,grain,filters,months,years=1):
     from filtros import sql_filters

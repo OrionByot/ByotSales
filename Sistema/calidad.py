@@ -84,8 +84,8 @@ def sales_kpis(db,results,grain,filters=None,months=None):
     where+=sql_filters(filters,args)
     v=db.execute('''SELECT COALESCE(SUM(v.centimos),0),COALESCE(SUM(v.unidades),0),COALESCE(SUM(v.base_centimos),0),COALESCE(SUM(v.base_unidades),0),COUNT(DISTINCT CASE WHEN v.unidades!=0 OR v.centimos!=0 THEN v.sku END),COUNT(DISTINCT CASE WHEN v.unidades!=0 OR v.centimos!=0 THEN v.tienda END)
     FROM ventas v LEFT JOIN productos p ON p.sku=v.sku WHERE '''+where,args).fetchone()
-    from precio_ventas import precio_positivo
-    precio, importe_precio, unidades_precio=precio_positivo(db,where,args)
+    from precio_ventas import precios_positivos
+    (precio,importe_precio,unidades_precio),base_price=precios_positivos(db,where,args)
     out.update(ventas=v[0]/100,unidades=v[1],precio_medio=precio,precio_importe=importe_precio,precio_unidades=unidades_precio,sku=v[4],tiendas=v[5])
     from participacion import split_cents, ingreso_por_unidad
     share,rest=split_cents(v[0]);out.update(participacion_importe=share/100,resto_importe=rest/100,participacion_por_unidad=ingreso_por_unidad(precio))
@@ -96,7 +96,7 @@ def sales_kpis(db,results,grain,filters=None,months=None):
         comparable,reason=False,'Los ceros verificados no corresponden al periodo base elegido'
     out.update(base_comparable=comparable,base_anio_anterior=prior_year,motivo_base=reason)
     if comparable:
-        price_base, amount_base, qty_base=precio_positivo(db,where,args,'base_')
+        price_base,amount_base,qty_base=base_price
         out.update(precio_base=price_base,precio_base_importe=amount_base,precio_base_unidades=qty_base,participacion_por_unidad_base=ingreso_por_unidad(price_base))
         out.update(ventas_base=v[2]/100,unidades_base=v[3],indice_ventas=v[0]/v[2] if v[2]>0 else None,indice_unidades=v[1]/v[3] if v[3]>0 else None)
         out['crecimiento_ventas']=(v[0]/v[2]-1) if v[2]>0 else None

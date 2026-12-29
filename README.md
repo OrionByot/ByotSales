@@ -26,6 +26,15 @@ El instalador de v2.11.0 queda pendiente de compilación y revisión de segurida
 - Exportación HTML para escritorio y móvil.
 - Instalador con verificación de integridad y datos conservados al actualizar.
 
+## Revisión de estabilidad
+
+- Catálogo paginado y ordenable, búsqueda almacenada por revisión de datos.
+- Cálculos agrupados de una sola lectura, conservando ventas, devoluciones y unidades.
+- Los detalles y CSV respetan la base histórica o personalizada seleccionada.
+- Navegación por teclado también en Variación y carga diferida del catálogo.
+- Compresión reversible de ambos formatos HTML, verificación de tamaño y conservación de los seis paneles del informe anual.
+- Pruebas automáticas con datos ficticios; comprobación del manifiesto exacto antes de compilar.
+
 ## Código fuente y compilación
 
 - `Sistema/`: aplicación y recursos neutros.

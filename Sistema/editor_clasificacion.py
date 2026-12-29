@@ -2,7 +2,7 @@
 import json,csv,tkinter as tk
 from tkinter import ttk,messagebox,filedialog
 from clasificacion import FIELDS,MODES,save_overrides,save_rule,preview,undo,missing_field,pending_polo
-from busqueda import live_search,matches
+from busqueda import live_search,matches,search_key
 
 LABELS={'categoria':'Categoría','modelo':'Modelo','talla':'Talla','color':'Color'}
 
@@ -86,7 +86,9 @@ class ClassificationEditor:
         ttk.Button(header,style='Compact.TButton',text='Deshacer último cambio',command=self.undo).pack(side='right')
         self.status=tk.StringVar();ttk.Label(w,textvariable=self.status,padding=(10,0,10,2),wraplength=1160).pack(fill='x')
         self.tabs=ttk.Notebook(w);self.tabs.pack(fill='both',expand=True,padx=10,pady=(0,4));self.products=ttk.Frame(self.tabs);self.rules=ttk.Frame(self.tabs);self.tabs.add(self.products,text='Productos');self.tabs.add(self.rules,text='Diccionario y reglas')
-        self.build_products();self.build_rules();self.refresh()
+        self.build_products();self.build_rules()
+        if parent is None:self.refresh()
+        else:self.status.set('El cat\u00e1logo se carga al abrir esta pesta\u00f1a.')
         live_search(self.window,self.search,self.refresh_products)
         live_search(self.window,self.rule_search,self.refresh_rules)
 
@@ -97,8 +99,15 @@ class ClassificationEditor:
 
     def build_products(self):
         tools=ttk.Frame(self.products,padding=(5,3));tools.pack(fill='x');ttk.Label(tools,text='Buscar SKU o descripción').pack(side='left');self.search=tk.StringVar();entry=ttk.Entry(tools,textvariable=self.search,width=30);entry.pack(side='left',padx=6);entry.bind('<Return>',lambda e:self.refresh_products())
-        self.product_scope=tk.StringVar(value='Todos');scope=ttk.Combobox(tools,textvariable=self.product_scope,values=['Todos','Faltantes','Sin color','Sin modelo','Sin categoría','Conflictos','Corregidos por SKU'],state='readonly',width=20);scope.pack(side='left');scope.bind('<<ComboboxSelected>>',lambda e:self.refresh_products());ttk.Button(tools,style='Compact.TButton',text='Buscar',command=self.refresh_products).pack(side='left',padx=6)
+        self.product_scope=tk.StringVar(value='Todos');scope=ttk.Combobox(tools,textvariable=self.product_scope,values=['Todos','Faltantes','Sin color','Sin modelo','Sin talla','Sin categoría','Conflictos','Corregidos por SKU'],state='readonly',width=20);scope.pack(side='left');scope.bind('<<ComboboxSelected>>',lambda e:self.refresh_products());ttk.Button(tools,style='Compact.TButton',text='Buscar',command=self.refresh_products).pack(side='left',padx=6)
+        self.product_page=0;self.page_size=700;self.product_sort=('sku',False)
+        self.page_caption=tk.StringVar()
+        paging=ttk.Frame(tools);paging.pack(side='right')
+        self.page_back=ttk.Button(paging,text='<',width=3,style='Compact.TButton',command=lambda:self.change_product_page(-1));self.page_back.pack(side='left')
+        ttk.Label(paging,textvariable=self.page_caption).pack(side='left',padx=5)
+        self.page_next=ttk.Button(paging,text='>',width=3,style='Compact.TButton',command=lambda:self.change_product_page(1));self.page_next.pack(side='left')
         self.product_tree=self.tree(self.products,[('sku','SKU',95),('descripcion','Descripción original',340),('categoria','Categoría',110),('modelo','Modelo',140),('talla','Talla',65),('color','Color',110),('revision','Estado',210)])
+        for field in self.product_tree['columns']:self.product_tree.heading(field,command=lambda f=field:self.sort_products(f))
         self.product_tree.bind('<<TreeviewSelect>>',self.choose_product)
         self.product_tree.bind('<Motion>', self.hover_cell_text)
         self.product_tree.bind('<Button-1>', self.start_tree_text)
@@ -301,33 +310,68 @@ class ClassificationEditor:
         finally:menu.grab_release()
         return 'break'
 
-    def refresh_products(self):
-        self.close_cell_text()
-        query=self.search.get().strip().casefold();scope=self.product_scope.get();self.product_rows={};self.product_tree.delete(*self.product_tree.get_children())
-        self.selected_sku=None
-        for var in self.product_vars.values():var.set('')
+    def _product_cache(self):
+        revision=self.revision()
+        if getattr(self,'_product_cache_revision',None)==revision:return
         self.known_values={};self.known_aliases={}
         for field,box in self.product_boxes.items():
             vals={r[0] for r in self.db.execute('SELECT DISTINCT '+field+" FROM ventas WHERE "+field+" IS NOT NULL AND "+field+"!=''")}
             aliases=[(r[0],r[1]) for r in self.db.execute('SELECT patron,valor FROM reglas_clasificacion WHERE campo=? AND activo=1',(field,))]
-            vals.update(v for _,v in aliases);vals={v for v in vals if not pending_polo(field,v)};aliases=[(k,v) for k,v in aliases if not pending_polo(field,v)];self.known_values[field]=vals;self.known_aliases[field]=aliases
-            box.set_choices(vals,aliases)
-        self.update_rule_suggestions()
-        self.source_text.set('Selecciona un producto para consultar su clasificación.')
-        rows=self.db.execute('''SELECT * FROM (SELECT v.*,ROW_NUMBER() OVER(PARTITION BY sku ORDER BY report_id DESC,descripcion) position FROM ventas v) WHERE position=1 ORDER BY sku''').fetchall()
-        total=0
-        for r in rows:
-            if not matches(str(r['sku'])+' '+r['descripcion'],query):continue
+            vals.update(v for _,v in aliases);vals={v for v in vals if not pending_polo(field,v)}
+            aliases=[(k,v) for k,v in aliases if not pending_polo(field,v)]
+            self.known_values[field]=vals;self.known_aliases[field]=aliases;box.set_choices(vals,aliases)
+        self._corrected_skus={r[0] for r in self.db.execute('SELECT sku FROM catalogo')}
+        self._catalog_rows=[(dict(r),search_key(str(r['sku'])+' '+str(r['descripcion'] or ''))) for r in self.db.execute(
+            """SELECT * FROM (SELECT v.*,ROW_NUMBER() OVER(PARTITION BY v.sku ORDER BY r.activo DESC,v.report_id DESC,v.descripcion) position
+            FROM ventas v JOIN reports r ON r.id=v.report_id) WHERE position=1 ORDER BY sku""")]
+        self._product_cache_revision=revision
+
+    def refresh_products(self):
+        self._product_cache()
+        query=search_key(self.search.get());scope=self.product_scope.get()
+        signature=(query,scope)
+        if getattr(self,'_product_filter_signature',None)!=signature:self.product_page=0
+        self._product_filter_signature=signature
+        words=query.split()
+        rows=[]
+        for r,searchable in self._catalog_rows:
+            if not all(word in searchable for word in words):continue
             if scope=='Faltantes' and not any(missing_field(f,r[f]) for f in FIELDS):continue
-            if scope=='Sin categoría' and not missing_field('categoria',r['categoria']):continue
-            if scope=='Sin color' and r['color'] and r['color']!='Sin clasificar':continue
-            if scope=='Sin modelo' and r['modelo'] and r['modelo']!='Sin clasificar':continue
+            if scope=='Sin categor\u00eda' and not missing_field('categoria',r['categoria']):continue
+            if scope=='Sin color' and not missing_field('color',r['color']):continue
+            if scope=='Sin modelo' and not missing_field('modelo',r['modelo']):continue
+            if scope=='Sin talla' and not missing_field('talla',r['talla']):continue
             if scope=='Conflictos' and 'Conflicto' not in r['revision']:continue
-            if scope=='Corregidos por SKU' and not self.db.execute('SELECT 1 FROM catalogo WHERE sku=?',(r['sku'],)).fetchone():continue
-            total+=1
-            if len(self.product_rows)>=700:continue
-            self.product_rows[r['sku']]=dict(r);self.product_tree.insert('','end',iid=r['sku'],values=[('Pendiente: polo MC/ML' if c=='categoria' and pending_polo(c,r[c]) else 'Sin clasificar: categoria' if c=='revision' and pending_polo('categoria',r['categoria']) else r[c]) for c in ('sku','descripcion',*FIELDS,'revision')])
-        self.status.set(f'Productos encontrados: {total}. Mostrando {len(self.product_rows)}. Usa Buscar para localizar un SKU concreto.')
+            if scope=='Corregidos por SKU' and r['sku'] not in self._corrected_skus:continue
+            rows.append(r)
+        field,reverse=self.product_sort
+        self._filtered_products=sorted(rows,key=lambda r:(search_key(r.get(field)),str(r['sku'])),reverse=reverse)
+        self.render_product_page()
+
+    def sort_products(self,field):
+        current,reverse=self.product_sort
+        self.product_sort=(field,not reverse if current==field else False)
+        self.product_page=0;self.refresh_products()
+
+    def change_product_page(self,step):
+        self.product_page+=step;self.render_product_page()
+
+    def render_product_page(self):
+        self.close_cell_text();self.product_rows={};self.product_tree.delete(*self.product_tree.get_children());self.selected_sku=None
+        for var in self.product_vars.values():var.set('')
+        self.update_rule_suggestions()
+        self.source_text.set('Selecciona un producto para consultar su clasificaci\u00f3n.')
+        rows=self._filtered_products;total=len(rows);pages=max(1,(total+self.page_size-1)//self.page_size)
+        self.product_page=max(0,min(self.product_page,pages-1))
+        first=self.product_page*self.page_size;last=min(first+self.page_size,total)
+        for r in rows[first:last]:
+            self.product_rows[r['sku']]=r
+            self.product_tree.insert('','end',iid=r['sku'],values=[('Pendiente: polo MC/ML' if c=='categoria' and pending_polo(c,r[c]) else 'Sin clasificar: categoria' if c=='revision' and pending_polo('categoria',r['categoria']) else r[c]) for c in ('sku','descripcion',*FIELDS,'revision')])
+        self.page_caption.set(f'{self.product_page+1}/{pages}')
+        self.page_back.configure(state='normal' if self.product_page else 'disabled')
+        self.page_next.configure(state='normal' if self.product_page+1<pages else 'disabled')
+        self.status.set(f'Productos encontrados: {total}. Mostrando {first+1 if total else 0}-{last}. P\u00e1gina {self.product_page+1}/{pages}.')
+        self.product_tree.yview_moveto(0)
 
     def choose_product(self,_=None):
         selected=self.product_tree.selection()
@@ -375,13 +419,19 @@ class ClassificationEditor:
         results=queue.Queue()
         def work():
             try:
-                with sqlite3.connect(filename,timeout=30) as db:
+                from contextlib import closing
+                with closing(sqlite3.connect(filename,timeout=30)) as db:
                     db.row_factory=sqlite3.Row
-                    result=action(db)
-                db.close()
+                    with db:result=action(db)
                 results.put((True,result))
             except Exception as exc:results.put((False,str(exc)))
+        closed=[False];close_job=[None]
         def close():
+            if closed[0]:return
+            closed[0]=True
+            if close_job[0] is not None:
+                try:dialog.after_cancel(close_job[0])
+                except tk.TclError:pass
             self.owner.catalog_busy=False
             if dialog.winfo_exists():
                 try:dialog.grab_release()
@@ -397,7 +447,7 @@ class ClassificationEditor:
             bar.stop();bar.configure(mode='determinate',maximum=100,value=100)
             phase.set(summary(result) if summary else 'Operación completada.')
             ttk.Button(body,style='Compact.TButton',text='Cerrar',command=close).pack(anchor='e')
-            dialog.protocol('WM_DELETE_WINDOW',close);dialog.after(1500,close)
+            dialog.protocol('WM_DELETE_WINDOW',close);close_job[0]=dialog.after(1500,close)
         def poll():
             try:ok,result=results.get_nowait()
             except queue.Empty:dialog.after(80,poll);return
@@ -426,6 +476,10 @@ class ClassificationEditor:
         row={'sku':sku,**{f:values[f] if f in fields else clean_value(previous[f]) if previous else '' for f in FIELDS}}
         context={'sku':sku,'original':original,'values':values,'fields':fields}
         def retain(_):
+            if sku not in self.product_rows:
+                position=next((i for i,r in enumerate(self._filtered_products) if r['sku']==sku),None)
+                if position is not None:
+                    self.product_page=position//self.page_size;self.render_product_page()
             if sku in self.product_rows:
                 self.product_tree.selection_set(sku);self.product_tree.see(sku);self.choose_product()
             else:

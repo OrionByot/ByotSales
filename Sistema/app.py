@@ -50,6 +50,7 @@ def iso(value):
 def install_query_indexes(db):
     # Coincide exactamente con la expresión utilizada por filtros.dimension_expr.
     db.execute("CREATE INDEX IF NOT EXISTS ventas_modelo_report_idx ON ventas(COALESCE(NULLIF(modelo,''),'Sin clasificar'), report_id, tienda, sku)")
+    db.execute('CREATE INDEX IF NOT EXISTS ventas_sku_report_idx ON ventas(sku,report_id DESC,descripcion)')
     db.commit()
 
 def initialize_sales_schema(db):
@@ -380,6 +381,14 @@ def buckets(start,end,grain):
         d=b+timedelta(days=1)
 
 def aggregate(db,start,end,grain,filters=None,months=None):
+    from lectura_temporal import memo
+    from filtros import filter_values
+    signature=tuple(sorted((k,tuple(filter_values(v))) for k,v in (filters or {}).items() if filter_values(v)))
+    key=('aggregate',start,end,grain,signature,frozenset(months) if months is not None else None)
+    rows=memo(db,key,lambda:_aggregate(db,start,end,grain,filters,months))
+    return [dict(row) for row in rows]
+
+def _aggregate(db,start,end,grain,filters=None,months=None):
     results=[];filters=filters or {}
     for a,b,label in buckets(start,end,grain):
         from periodos import period_days
@@ -560,6 +569,8 @@ class App:
             self.frame.pack(fill='both',expand=True)
             self.apply_theme(save=False)
             if hasattr(self,'enabled'):root.after(10000,self.tick)
+            updater=getattr(root,'_byotsales_updater',None)
+            if updater is not None:updater.owner=self;updater.restart_jobs()
             messagebox.showerror('ByotSales',f'No se pudo abrir {module.nombre}. Se conservó el panel original.\n{error}',parent=root)
         else:
             self.frame.destroy()
@@ -798,7 +809,7 @@ class App:
                 months=self.report_months() if hasattr(self,'report_months') else None
                 names=', '.join(f'{y}-{m:02d}' for y,m in sorted(months)) if months else 'Todos dentro del rango'
                 rows=getattr(self,'detail_results',self.results)
-                fields=['periodo','inicio','fin','meses_incluidos','unidades','soles','base_unidades','base_soles','precio_medio','precio_base','cobertura','zero_status','fechas_actuales','fechas_base']
+                fields=['periodo','inicio','fin','meses_incluidos','unidades','soles','base_unidades','base_soles','precio_medio','precio_base','cobertura','zero_status','fechas_actuales','fechas_base','base_inicio','base_fin','base_cobertura']
                 out=csv.DictWriter(f,fieldnames=fields);out.writeheader();out.writerows({k:csv_safe(dict(r,meses_incluidos=names).get(k)) for k in fields} for r in rows)
             messagebox.showinfo('Exportación','CSV guardado. Puedes abrirlo en Excel.')
 
@@ -807,7 +818,7 @@ class App:
         if p:
             with open(p,'w',encoding='utf-8-sig',newline='') as f:
                 out=csv.writer(f);out.writerow(['sku','descripcion','categoria','modelo','talla','color'])
-                out.writerows(tuple(csv_safe(v) for v in row) for row in self.db.execute('SELECT sku,MIN(descripcion),MIN(categoria),MIN(modelo),MIN(talla),MIN(color) FROM ventas GROUP BY sku ORDER BY sku'))
+                out.writerows(tuple(csv_safe(v) for v in row) for row in self.db.execute('SELECT sku,descripcion,categoria,modelo,talla,color FROM (SELECT v.*,ROW_NUMBER() OVER(PARTITION BY v.sku ORDER BY r.activo DESC,v.report_id DESC,v.descripcion) position FROM ventas v JOIN reports r ON r.id=v.report_id) WHERE position=1 ORDER BY sku'))
 
     def import_catalog(self):
         p=filedialog.askopenfilename(filetypes=[('Catálogo CSV','*.csv')])
@@ -984,6 +995,17 @@ def run_window():
         root._rt_starting=False
         root.attributes('-alpha',1.0)
     root.after(100,reveal)
+    def close_window():
+        active=getattr(root,'_rt_active_panel',instance)
+        if active.connection_busy():
+            messagebox.showinfo('ByotSales','Espera a que termine la operaci\u00f3n en curso antes de cerrar.',parent=root);return
+        if not active.close_idle_collector():
+            messagebox.showinfo('ByotSales','La conexi\u00f3n se est\u00e1 cerrando. Intenta nuevamente.',parent=root);return
+        updater=getattr(root,'_byotsales_updater',None)
+        if updater is not None:updater.stop()
+        cancel_panel_callbacks(root,root.tk.call('after','info'))
+        active.db.close();root.destroy()
+    root.protocol('WM_DELETE_WINDOW',close_window)
     if '--configurar-cuenta' in sys.argv and not EXCEL_COMERCIAL:instance.tabs.select(instance.auto)
     if '--actualizar' in sys.argv and not EXCEL_COMERCIAL:root.after(1200,instance.update_reports)
     from keyboard_nav import install

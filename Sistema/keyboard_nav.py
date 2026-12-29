@@ -210,6 +210,13 @@ def install(root):
                 try:w.tk.call('ttk::combobox::Post',str(w))
                 except tk.TclError:pass
             return 'break'
+        if w.winfo_class() in ('TMenubutton','Menubutton') and root._byot_keyboard_active:
+            try:
+                menu=w.nametowidget(w.cget('menu'))
+                menu.tk_popup(w.winfo_rootx(),w.winfo_rooty()+w.winfo_height())
+                menu.activate(0)
+            except (KeyError,tk.TclError):pass
+            return 'break'
         if w.winfo_class() in BUTTONS and callable(getattr(w,'invoke',None)):
             w.invoke();return 'break'
     def enter_navigation(event):
@@ -283,6 +290,7 @@ def bind_metric_selector(box,canvas):
     def to_bars():
         canvas.focus_force()
         def enter():
+            if canvas.focus_get() is not canvas:return
             canvas._kb_engaged=True
             if hasattr(canvas,'_kb_painter'):canvas._kb_painter(True)
         canvas.after_idle(enter);return 'break'
@@ -355,13 +363,17 @@ def bind_rank_keyboard(canvas,targets,choose,show_tip=None,hide_tip=None):
             except (ValueError,tk.TclError):pass
         if canvas._kb_show_tip is not None:canvas._kb_show_tip(row,(a,b,c,d))
     def focus_in(event):
-        canvas._kb_engaged=False
+        restored=getattr(canvas,'_kb_restore_pending',None)
+        canvas._kb_restore_pending=None
+        if restored:canvas._kb_label,canvas._kb_engaged=restored
+        else:canvas._kb_engaged=False
         pal=getattr(canvas._root(),'_rt_palette',None) or palette_for('Claro')
         canvas.delete('byot_kb_border')
         a=canvas.canvasx(1);b=canvas.canvasy(1)
         card=getattr(canvas,'_byot_card',None)
         if card is not None:card.frame.configure(highlightbackground='#65baff',highlightcolor='#65baff')
         else:canvas.create_rectangle(a,b,a+canvas.winfo_width()-3,b+canvas.winfo_height()-3,outline='#65baff',width=2,tags='byot_kb_border')
+        if restored and canvas._kb_engaged:canvas.after_idle(lambda:paint(True) if canvas.winfo_exists() else None)
     def focus_out(event):
         if canvas._kb_hide_tip is not None:canvas._kb_hide_tip()
         canvas._kb_engaged=False;canvas.delete('byot_kb_focus','byot_kb_border')
@@ -400,7 +412,10 @@ def bind_rank_keyboard(canvas,targets,choose,show_tip=None,hide_tip=None):
         paint(True);return 'break'
     def enter(event):
         rows=canvas._kb_targets
-        if not rows:return 'break'
+        if not rows:
+            selector=getattr(canvas,'_byot_metric_selector',None)
+            if selector is not None:selector.focus_force()
+            return 'break'
         if not getattr(canvas,'_kb_engaged',False):
             canvas._kb_engaged=True;paint(True);return 'break'
         labels=[str(t[4]['etiqueta']) for t in rows]

@@ -110,6 +110,9 @@ def ranking_rows(db,ids,filters=None,comparable=False,only=None):
     groups={'tienda':'v.tienda','linea':"CASE WHEN UPPER(TRIM(COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha'))) IN ('POLO','POLOS') THEN 'Sin clasificar' ELSE COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha') END",'modelo':"COALESCE(NULLIF(v.modelo,''),'Sin clasificar')",'color':"COALESCE(NULLIF(v.color,''),'Sin clasificar')",'familia':"COALESCE(NULLIF(p.estilo,''),NULLIF(v.modelo,''),'Sin clasificar')"}
     groups['talla']="COALESCE(NULLIF(v.talla,''),'Sin clasificar')"
     from filtros import filter_values,sql_filters
+    chosen={k:v for k,v in groups.items() if only is None or k in only}
+    if len(chosen)>=3:
+        return _rankings_compact(db,ids,filters,comparable,chosen)
     filtered_catalog=any(filter_values((filters or {}).get(k)) for k in ('linea','temporada','sku_padre','familia'))
     output={};ids=sorted(ids)
     for key,expression in groups.items():
@@ -135,6 +138,39 @@ def ranking_rows(db,ids,filters=None,comparable=False,only=None):
           FROM grupos GROUP BY etiqueta''',args)
         output[key]=[dict(row,comparable=comparable,precio_base=row['precio_base'] if comparable else None) for row in rows]
     return output
+
+def _rankings_compact(db,ids,filters,comparable,groups):
+    """Read the filtered sale ledger once, then regroup exact SKU/store totals.
+
+    Keeping all dimension values in the compact intermediate preserves the
+    original per-dimension SKU/store aggregation, including returns and zeros.
+    """
+    from filtros import sql_filters
+    ids=sorted(ids);output={key:[] for key in groups}
+    if not ids:return output
+    args=list(ids)
+    where='v.report_id IN ('+','.join('?' for _ in ids)+')'+sql_filters(filters,args)
+    dimensions=', '.join(expr+' AS g_'+key for key,expr in groups.items())
+    positions=','.join(map(str,range(1,len(groups)+3)))
+    with_sql="""WITH compact AS MATERIALIZED (
+        SELECT v.sku AS sku_id,v.tienda AS store_id,"""+dimensions+""",
+        SUM(v.centimos) c,SUM(v.unidades) u,SUM(v.base_centimos) bc,SUM(v.base_unidades) bu,
+        SUM(CASE WHEN v.revision!='Cat\u00e1logo revisado' THEN 1 ELSE 0 END) pendientes
+        FROM ventas v LEFT JOIN productos p ON p.sku=v.sku WHERE """+where+""" GROUP BY """+positions+""") """
+    parts=[]
+    for key in groups:
+        parts.append("""SELECT '"""+key+"""' dimension,etiqueta,SUM(c)/100.0 total,SUM(u) unidades,
+          SUM(bc)/100.0 base,SUM(bu) base_unidades,SUM(pendientes) pendientes,
+          SUM(CASE WHEN c>0 AND u>0 THEN c END)/100.0/SUM(CASE WHEN c>0 AND u>0 THEN u END) precio_medio,
+          SUM(CASE WHEN bc>0 AND bu>0 THEN bc END)/100.0/SUM(CASE WHEN bc>0 AND bu>0 THEN bu END) precio_base
+          FROM (SELECT g_"""+key+""" etiqueta,sku_id,store_id,SUM(c) c,SUM(u) u,SUM(bc) bc,SUM(bu) bu,SUM(pendientes) pendientes
+                FROM compact GROUP BY etiqueta,sku_id,store_id) GROUP BY etiqueta""")
+    for row in db.execute(with_sql+' UNION ALL '.join(parts),args):
+        r=dict(row);key=r.pop('dimension');r['comparable']=comparable
+        if not comparable:r['precio_base']=None
+        output[key].append(r)
+    return output
+
 
 def ordered_rows(rows,units=False):
     return sorted(rows,key=lambda row:(-row['unidades' if units else 'total'],str(row['etiqueta'])))
