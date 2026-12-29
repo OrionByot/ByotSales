@@ -1,19 +1,91 @@
 """Edición local de productos y reglas con vista previa y deshacer."""
 import json,csv,tkinter as tk
 from tkinter import ttk,messagebox,filedialog
-from clasificacion import FIELDS,MODES,save_overrides,save_rule,preview,undo
+from clasificacion import FIELDS,MODES,save_overrides,save_rule,preview,undo,missing_field,pending_polo
 from busqueda import live_search,matches
 
 LABELS={'categoria':'Categoría','modelo':'Modelo','talla':'Talla','color':'Color'}
 
+def ranked_choices(query,values,aliases=()):
+    from clasificacion import norm
+    q=norm(query)
+    if not q:return list(values)
+    preferred={norm(v) for pattern,v in aliases if norm(pattern).rstrip('*')==q}
+    def rank(value):
+        v=norm(value)
+        if v==q:return (0,v)
+        if v in preferred:return (1,v)
+        if v.startswith(q):return (2,len(v),v)
+        if q in v:return (3,len(v),v)
+        return (4,v)
+    return sorted((v for v in values if rank(v)[0]<4),key=rank)
+
+class SuggestBox(ttk.Combobox):
+    def __init__(self,parent,**options):
+        super().__init__(parent,**options)
+        self.options=[];self.aliases=[];self.typed=None;self.completed=None
+        self.configure(postcommand=self.before_open)
+        self.bind('<KeyRelease>',self.on_key,add='+')
+        self.bind('<<ComboboxSelected>>',lambda _e:self.reset(),add='+')
+        self.bind('<FocusIn>',lambda _e:self.reset(),add='+')
+
+    def set_choices(self,values,aliases=()):
+        self.options=sorted({str(v) for v in values if v not in (None,'','Sin clasificar')},key=str.casefold)
+        self.aliases=list(aliases);self.reset()
+
+    def reset(self):
+        self.typed=None;self.completed=None;self.configure(values=self.options)
+
+    def before_open(self):
+        query=self.typed if self.completed==self.get() or self.typed==self.get() else None
+        self.configure(values=ranked_choices(query or '',self.options,self.aliases))
+
+    def on_key(self,event):
+        if event.keysym in ('Up','Down','Left','Right','Tab','Return','Escape','Home','End','Prior','Next','Shift_L','Shift_R','Control_L','Control_R','Alt_L','Alt_R'):return
+        q=self.get();self.typed=q;self.completed=None
+        choices=ranked_choices(q,self.options,self.aliases);self.configure(values=choices)
+        if not q or not choices or event.keysym in ('BackSpace','Delete') or not event.char or not event.char.isprintable():return
+        # A suffix is a visible suggestion, not a saved change.
+        top=choices[0]
+        if top.casefold().startswith(q.casefold()) and len(top)>len(q):
+            self.set(top);self.icursor(len(q));self.selection_range(len(q),'end');self.completed=top
+
+def clean_value(value):
+    return '' if value in (None,'Sin clasificar') else str(value).strip()
+
+def edited_fields(original,values):
+    return [f for f in FIELDS if ('' if pending_polo(f,original.get(f)) else clean_value(original.get(f)))!=clean_value(values.get(f))]
+
+def suggested_pattern(description,old,new):
+    from clasificacion import matches
+    # Never infer an unrelated abbreviation. Only suggest words actually present.
+    for value in (clean_value(old),clean_value(new)):
+        if value and matches(description,value,'Palabra/frase'):return value
+    return ''
+
+def original_ficha_fields(raw):
+    from clasificacion import norm
+    try: fields=json.loads(raw or '{}')
+    except (ValueError,TypeError):fields={}
+    if not isinstance(fields,dict):return []
+    excluded=('PRECIO','COSTO','VENTA','IMPORTE','UNIDADES','MIX TIENDAS','STOCK','MARGEN')
+    return [(str(k),str(v) if v not in (None,'') else '(Sin dato)') for k,v in fields.items()
+            if not any(term in norm(k) for term in excluded)]
+
 class ClassificationEditor:
-    def __init__(self,owner):
-        self.owner=owner;self.db=owner.db;self.window=tk.Toplevel(owner.root);w=self.window;w.title('Clasificación de productos y diccionario');w.transient(owner.root)
-        w.geometry(f'{min(1260,owner.root.winfo_screenwidth()-70)}x{min(820,owner.root.winfo_screenheight()-100)}')
-        header=ttk.Frame(w,padding=10);header.pack(fill='x');ttk.Label(header,text='Edita un SKU concreto o enseña al programa cómo interpretar nuevas descripciones.',font=('Segoe UI',11,'bold')).pack(side='left')
-        ttk.Button(header,text='Deshacer último cambio',command=self.undo).pack(side='right')
-        self.status=tk.StringVar();ttk.Label(w,textvariable=self.status,padding=(10,0,10,6),wraplength=1160).pack(fill='x')
-        self.tabs=ttk.Notebook(w);self.tabs.pack(fill='both',expand=True,padx=10,pady=(0,10));self.products=ttk.Frame(self.tabs);self.rules=ttk.Frame(self.tabs);self.tabs.add(self.products,text='Productos');self.tabs.add(self.rules,text='Diccionario y reglas')
+    def __init__(self,owner,parent=None):
+        self.owner=owner;self.db=owner.db
+        if parent is None:
+            self.window=tk.Toplevel(owner.root);self.window.title('Productos y diccionario');self.window.resizable(True,True)
+            from ventana_area import fit_window
+            fit_window(self.window,owner.root,1260,820)
+        else:
+            self.window=ttk.Frame(parent);self.window.pack(fill='both',expand=True)
+        w=self.window
+        header=ttk.Frame(w,padding=(5,2));header.pack(fill='x');ttk.Label(header,text='Edita un SKU concreto o enseña al programa cómo interpretar nuevas descripciones.',font=('Segoe UI',11,'bold')).pack(side='left')
+        ttk.Button(header,style='Compact.TButton',text='Deshacer último cambio',command=self.undo).pack(side='right')
+        self.status=tk.StringVar();ttk.Label(w,textvariable=self.status,padding=(10,0,10,2),wraplength=1160).pack(fill='x')
+        self.tabs=ttk.Notebook(w);self.tabs.pack(fill='both',expand=True,padx=10,pady=(0,4));self.products=ttk.Frame(self.tabs);self.rules=ttk.Frame(self.tabs);self.tabs.add(self.products,text='Productos');self.tabs.add(self.rules,text='Diccionario y reglas')
         self.build_products();self.build_rules();self.refresh()
         live_search(self.window,self.search,self.refresh_products)
         live_search(self.window,self.rule_search,self.refresh_rules)
@@ -24,43 +96,247 @@ class ClassificationEditor:
         vs=ttk.Scrollbar(frame,orient='vertical',command=tree.yview);vs.pack(side='right',fill='y');hs=ttk.Scrollbar(frame,orient='horizontal',command=tree.xview);hs.pack(side='bottom',fill='x');tree.pack(fill='both',expand=True);tree.configure(yscrollcommand=vs.set,xscrollcommand=hs.set);return tree
 
     def build_products(self):
-        tools=ttk.Frame(self.products,padding=8);tools.pack(fill='x');ttk.Label(tools,text='Buscar SKU o descripción').pack(side='left');self.search=tk.StringVar();entry=ttk.Entry(tools,textvariable=self.search,width=30);entry.pack(side='left',padx=6);entry.bind('<Return>',lambda e:self.refresh_products())
-        self.product_scope=tk.StringVar(value='Faltantes');scope=ttk.Combobox(tools,textvariable=self.product_scope,values=['Todos','Faltantes','Sin color','Sin modelo','Conflictos','Corregidos por SKU'],state='readonly',width=20);scope.pack(side='left');scope.bind('<<ComboboxSelected>>',lambda e:self.refresh_products());ttk.Button(tools,text='Buscar',command=self.refresh_products).pack(side='left',padx=6)
+        tools=ttk.Frame(self.products,padding=(5,3));tools.pack(fill='x');ttk.Label(tools,text='Buscar SKU o descripción').pack(side='left');self.search=tk.StringVar();entry=ttk.Entry(tools,textvariable=self.search,width=30);entry.pack(side='left',padx=6);entry.bind('<Return>',lambda e:self.refresh_products())
+        self.product_scope=tk.StringVar(value='Todos');scope=ttk.Combobox(tools,textvariable=self.product_scope,values=['Todos','Faltantes','Sin color','Sin modelo','Sin categoría','Conflictos','Corregidos por SKU'],state='readonly',width=20);scope.pack(side='left');scope.bind('<<ComboboxSelected>>',lambda e:self.refresh_products());ttk.Button(tools,style='Compact.TButton',text='Buscar',command=self.refresh_products).pack(side='left',padx=6)
         self.product_tree=self.tree(self.products,[('sku','SKU',95),('descripcion','Descripción original',340),('categoria','Categoría',110),('modelo','Modelo',140),('talla','Talla',65),('color','Color',110),('revision','Estado',210)])
         self.product_tree.bind('<<TreeviewSelect>>',self.choose_product)
-        form=ttk.LabelFrame(self.products,text='Corregir este SKU',padding=8);form.pack(fill='x',pady=8);self.product_vars={};self.product_boxes={}
+        self.product_tree.bind('<Motion>', self.hover_cell_text)
+        self.product_tree.bind('<Button-1>', self.start_tree_text)
+        self.product_tree.bind('<B1-Motion>',self.drag_cell_text)
+        self.product_tree.bind('<ButtonRelease-1>',self.end_cell_text)
+        self.product_tree.bind('<Double-1>', self.edit_cell_product)
+        self.product_tree.bind('<Button-3>', self.cell_text_menu)
+        self.product_tree.bind('<Control-c>', self.copy_current_cell)
+        self.product_tree.bind('<Configure>', lambda e: self.close_cell_text())
+        self.product_tree.bind('<MouseWheel>',lambda e:self.close_cell_text(),add='+')
+        form=ttk.LabelFrame(self.products,text='Corregir este SKU',padding=5);form.pack(side='bottom',fill='x',pady=(8,0),before=self.product_tree.master);self.product_vars={};self.product_boxes={}
         for i,f in enumerate(FIELDS):
-            part=ttk.Frame(form);part.grid(row=0,column=i,sticky='ew',padx=5);form.columnconfigure(i,weight=1);ttk.Label(part,text=LABELS[f]).pack(anchor='w');var=tk.StringVar();self.product_vars[f]=var;box=ttk.Combobox(part,textvariable=var,width=18);box.pack(fill='x')
+            part=ttk.Frame(form);part.grid(row=0,column=i,sticky='ew',padx=5);form.columnconfigure(i,weight=1);ttk.Label(part,text=LABELS[f]).pack(anchor='w');var=tk.StringVar();self.product_vars[f]=var;box=SuggestBox(part,textvariable=var,width=18);box.pack(fill='x')
             self.product_boxes[f]=box
-        self.source_text=tk.StringVar(value='Selecciona un producto para consultar su clasificación.');ttk.Label(form,textvariable=self.source_text,wraplength=1120).grid(row=1,column=0,columnspan=4,sticky='w',padx=5,pady=8)
-        tools=ttk.Frame(form);tools.grid(row=2,column=0,columnspan=4,sticky='ew');ttk.Button(tools,text='Guardar corrección del SKU',command=self.save_product).pack(side='left');ttk.Button(tools,text='Usar producto para crear una regla',command=self.from_product).pack(side='left',padx=8)
+        self.source_text=tk.StringVar(value='Selecciona un producto para consultar su clasificación.');ttk.Label(form,textvariable=self.source_text,wraplength=1120).grid(row=1,column=0,columnspan=4,sticky='w',padx=5,pady=4)
+        tools=ttk.Frame(form);tools.grid(row=2,column=0,columnspan=4,sticky='ew');ttk.Button(tools,style='Compact.TButton',text='Guardar corrección del SKU',command=self.save_product).pack(side='left');self.rule_from_button=ttk.Button(tools,style='Compact.TButton',text='Usar producto para crear una regla',command=self.from_product);self.rule_from_button.pack(side='left',padx=8);ttk.Button(tools,style='Compact.TButton',text='Ver ficha original',command=self.open_original_ficha).pack(side='left',padx=4)
         ttk.Label(form,text='Los campos vacíos vuelven a usar reglas o inferencia. La corrección del SKU tiene prioridad sobre el diccionario.',wraplength=1100).grid(row=3,column=0,columnspan=4,sticky='w',pady=(6,0))
 
+    def open_original_ficha(self):
+        sku=getattr(self,'selected_sku',None)
+        if not sku:
+            messagebox.showinfo('Ficha original','Selecciona un SKU mediante doble clic.',parent=self.window);return
+        row=self.db.execute('SELECT * FROM productos WHERE sku=?',(sku,)).fetchone()
+        fields=original_ficha_fields(row['ficha_json']) if row is not None else []
+        report=self.product_rows.get(sku) or getattr(self,'last_rule_context',{}).get('original',{})
+        existing=getattr(self,'original_ficha_window',None)
+        if existing is not None and existing.winfo_exists():existing.destroy()
+        win=tk.Toplevel(self.window);self.original_ficha_window=win
+        win.title('Ficha original de Oechsle - SKU '+str(sku));win.geometry('740x570');win.minsize(460,320)
+        win.transient(self.window.winfo_toplevel())
+        ttk.Label(win,text='Ficha original de Oechsle',font=('Segoe UI',14,'bold'),padding=(14,11)).pack(anchor='w')
+        caption='SKU '+str(sku)
+        if row is not None and row['fuente']:caption+='  |  '+str(row['fuente'])
+        ttk.Label(win,text=caption,wraplength=690,padding=(14,0,14,9)).pack(anchor='w')
+        body=ttk.Frame(win,padding=(14,0,14,10));body.pack(fill='both',expand=True)
+        palette=getattr(self.owner,'active_palette',{'card':'white','ink':'black'})
+        text=tk.Text(body,wrap='word',font=('Segoe UI',11),background=palette['card'],foreground=palette['ink'],relief='flat',padx=12,pady=8,exportselection=False)
+        text.tag_configure('field',font=('Segoe UI',10,'bold'),spacing1=7)
+        bar=ttk.Scrollbar(body,orient='vertical',command=text.yview);bar.pack(side='right',fill='y');text.pack(fill='both',expand=True);text.configure(yscrollcommand=bar.set)
+        if not fields:
+            text.insert('end','No se conserva una ficha original completa para este SKU.\n\n')
+            if report.get('descripcion'):text.insert('end','Descripción original de venta:\n'+str(report['descripcion']))
+            if row is not None:
+                for key,label in [('linea','Línea registrada'),('estilo','Estilo registrado'),('sku_padre','SKU padre'),('temporada','Temporada'),('marca','Marca')]:
+                    if row[key]:text.insert('end','\n'+label+': '+str(row[key]))
+        else:
+            for label,value in fields:
+                text.insert('end',label+'\n','field');text.insert('end',value+'\n')
+        text.configure(state='disabled')
+        def copy_all():
+            text.clipboard_clear();text.clipboard_append(text.get('1.0','end-1c'))
+        text.bind('<Control-a>',lambda e:(text.tag_add('sel','1.0','end-1c'),'break')[-1])
+        text.bind('<Escape>',lambda e:win.destroy())
+        footer=ttk.Frame(win,padding=(14,0,14,10));footer.pack(fill='x')
+        ttk.Label(footer,text='Solo lectura. Selecciona texto y copia con Ctrl+C.').pack(side='left')
+        ttk.Button(footer,text='Copiar ficha',style='Compact.TButton',command=copy_all).pack(side='right',padx=(6,0))
+        ttk.Button(footer,text='Cerrar',style='Compact.TButton',command=win.destroy).pack(side='right')
+        win.bind('<Escape>',lambda e:win.destroy());text.focus_set()
+
+    def close_cell_text(self):
+        editor=getattr(self,'cell_text_editor',None)
+        self.cell_text_editor=None
+        self.hover_text_cell=None
+        if editor is not None and editor.winfo_exists():
+            editor.destroy()
+
+    def cell_at(self,event):
+        tree=self.product_tree
+        if tree.identify_region(event.x,event.y)!='cell':return None
+        row=tree.identify_row(event.y);column=tree.identify_column(event.x)
+        if not row or not column:return None
+        return row,column
+
+    def hover_cell_text(self,event):
+        if getattr(self,'text_dragging',False):return
+        cell=self.cell_at(event)
+        if not cell or getattr(self,'hover_text_cell',None)==cell:return
+        editor=getattr(self,'cell_text_editor',None)
+        if editor is not None and editor.winfo_exists() and editor.selection_present() and editor.focus_get()==editor:
+            return
+        self.show_cell_text(*cell,focus=False)
+
+    def start_tree_text(self,event):
+        cell=self.cell_at(event)
+        if not cell:
+            self.close_cell_text();return
+        editor=self.show_cell_text(*cell,focus=False)
+        if editor:return self.start_cell_text(event)
+
+    def start_cell_text(self,event):
+        editor=getattr(self,'cell_text_editor',None)
+        if editor is None or not editor.winfo_exists():return
+        editor.focus_set()
+        index=editor.index('@'+str(event.x_root-editor.winfo_rootx()))
+        editor.selection_clear();editor.icursor(index)
+        self.text_anchor=index;self.text_dragging=True
+        return 'break'
+
+    def drag_cell_text(self,event):
+        editor=getattr(self,'cell_text_editor',None)
+        if not getattr(self,'text_dragging',False) or editor is None or not editor.winfo_exists():return
+        idx=editor.index('@'+str(event.x_root-editor.winfo_rootx()))
+        first,last=sorted((self.text_anchor,idx))
+        editor.selection_range(first,last);editor.icursor(idx)
+        return 'break'
+
+    def end_cell_text(self,event):
+        self.text_dragging=False
+
+    def edit_cell_product(self,event):
+        cell=self.cell_at(event)
+        if cell:return self.edit_product_cell(*cell)
+
+    def edit_product_cell(self,row,column):
+        tree=self.product_tree
+        self.text_dragging=False
+        if not tree.exists(row):return 'break'
+        if getattr(self,'selected_sku',None)!=row:
+            tree.selection_set(row);tree.focus(row)
+            self.choose_product()
+        cols=list(tree['columns'])
+        name=cols[int(column[1:])-1]
+        field=name if name in self.product_boxes else 'modelo'
+        self.show_cell_text(row,column,focus=False)
+        self.product_boxes[field].focus_set()
+        return 'break'
+
+    def show_cell_text(self,row,column,focus=True):
+        tree=self.product_tree
+        self.close_cell_text()
+        if not tree.exists(row):return
+        bbox=tree.bbox(row,column)
+        if not bbox:return
+        self.hover_text_cell=(row,column)
+        self.active_text_cell=(row,column)
+        x,y,w,h=bbox
+        value=tree.set(row,column)
+        style=ttk.Style(tree)
+        bg=style.lookup('Treeview','background') or 'white'
+        fg=style.lookup('Treeview','foreground') or 'black'
+        if row in tree.selection():
+            bg=style.lookup('Treeview','background',('selected',)) or bg
+            fg=style.lookup('Treeview','foreground',('selected',)) or fg
+        editor=tk.Entry(tree,exportselection=False,relief='flat',borderwidth=0,highlightthickness=0,
+                        readonlybackground=bg,foreground=fg,cursor='xterm')
+        editor.insert(0,value);editor.configure(state='readonly')
+        editor.place(x=x+2,y=y,width=max(4,w-3),height=h)
+        self.cell_text_editor=editor
+        if focus:editor.focus_set()
+        editor.icursor(0)
+        editor.bind('<Button-1>',self.start_cell_text)
+        editor.bind('<B1-Motion>',self.drag_cell_text)
+        editor.bind('<ButtonRelease-1>',self.end_cell_text)
+        editor.bind('<Double-1>',lambda e:self.edit_product_cell(row,column))
+        editor.bind('<Escape>',lambda e:(self.close_cell_text(),tree.focus_set(),'break')[-1])
+        editor.bind('<Control-c>',lambda e:self.copy_cell_fragment(editor))
+        editor.bind('<Control-a>',lambda e:(editor.selection_range(0,'end'),'break')[-1])
+        editor.bind('<MouseWheel>',lambda e:(self.close_cell_text(),tree.yview_scroll(-int(e.delta/120),'units'),'break')[-1])
+        editor.bind('<Button-3>',lambda e:self.text_editor_menu(e,row,column))
+        return editor
+
+    def copy_cell_fragment(self,editor):
+        if editor.winfo_exists():
+            value=editor.get()[editor.index('sel.first'):editor.index('sel.last')] if editor.selection_present() else editor.get()
+            editor.clipboard_clear();editor.clipboard_append(value)
+        return 'break'
+
+    def text_editor_menu(self,event,row,column):
+        editor=self.cell_text_editor
+        menu=tk.Menu(editor,tearoff=False)
+        def copy_fragment():
+            if editor.winfo_exists():
+                self.copy_cell_fragment(editor)
+        menu.add_command(label='Copiar',command=copy_fragment)
+        menu.add_command(label='Editar producto',command=lambda:self.edit_product_cell(row,column))
+        try:menu.tk_popup(event.x_root,event.y_root)
+        finally:menu.grab_release()
+        return 'break'
+
+    def copy_current_cell(self,event=None):
+        tree=self.product_tree
+        row,column=getattr(self,'active_text_cell',('', '#2'))
+        selection=tree.selection()
+        if not selection:return 'break'
+        if row!=selection[0]:row,column=selection[0],'#2'
+        if tree.exists(row):
+            tree.clipboard_clear();tree.clipboard_append(tree.set(row,column))
+        return 'break'
+
+    def cell_text_menu(self,event):
+        cell=self.cell_at(event)
+        if not cell:return
+        row,column=cell
+        self.product_tree.selection_set(row)
+        self.active_text_cell=cell
+        menu=tk.Menu(self.product_tree,tearoff=False)
+        menu.add_command(label='Seleccionar fragmento',command=lambda:self.show_cell_text(row,column))
+        menu.add_command(label='Copiar celda',command=self.copy_current_cell)
+        try:menu.tk_popup(event.x_root,event.y_root)
+        finally:menu.grab_release()
+        return 'break'
+
     def refresh_products(self):
+        self.close_cell_text()
         query=self.search.get().strip().casefold();scope=self.product_scope.get();self.product_rows={};self.product_tree.delete(*self.product_tree.get_children())
         self.selected_sku=None
         for var in self.product_vars.values():var.set('')
-        for field,box in self.product_boxes.items():box['values']=sorted({r[0] for r in self.db.execute('SELECT DISTINCT '+field+" FROM ventas WHERE "+field+" IS NOT NULL AND "+field+"!=''")} | {r[0] for r in self.db.execute('SELECT valor FROM reglas_clasificacion WHERE campo=?',(field,))})
+        self.known_values={};self.known_aliases={}
+        for field,box in self.product_boxes.items():
+            vals={r[0] for r in self.db.execute('SELECT DISTINCT '+field+" FROM ventas WHERE "+field+" IS NOT NULL AND "+field+"!=''")}
+            aliases=[(r[0],r[1]) for r in self.db.execute('SELECT patron,valor FROM reglas_clasificacion WHERE campo=? AND activo=1',(field,))]
+            vals.update(v for _,v in aliases);vals={v for v in vals if not pending_polo(field,v)};aliases=[(k,v) for k,v in aliases if not pending_polo(field,v)];self.known_values[field]=vals;self.known_aliases[field]=aliases
+            box.set_choices(vals,aliases)
+        self.update_rule_suggestions()
         self.source_text.set('Selecciona un producto para consultar su clasificación.')
         rows=self.db.execute('''SELECT * FROM (SELECT v.*,ROW_NUMBER() OVER(PARTITION BY sku ORDER BY report_id DESC,descripcion) position FROM ventas v) WHERE position=1 ORDER BY sku''').fetchall()
         total=0
         for r in rows:
             if not matches(str(r['sku'])+' '+r['descripcion'],query):continue
-            if scope=='Faltantes' and all(r[f] and r[f]!='Sin clasificar' for f in FIELDS):continue
+            if scope=='Faltantes' and not any(missing_field(f,r[f]) for f in FIELDS):continue
+            if scope=='Sin categoría' and not missing_field('categoria',r['categoria']):continue
             if scope=='Sin color' and r['color'] and r['color']!='Sin clasificar':continue
             if scope=='Sin modelo' and r['modelo'] and r['modelo']!='Sin clasificar':continue
             if scope=='Conflictos' and 'Conflicto' not in r['revision']:continue
             if scope=='Corregidos por SKU' and not self.db.execute('SELECT 1 FROM catalogo WHERE sku=?',(r['sku'],)).fetchone():continue
             total+=1
             if len(self.product_rows)>=700:continue
-            self.product_rows[r['sku']]=dict(r);self.product_tree.insert('','end',iid=r['sku'],values=[r[c] for c in ('sku','descripcion',*FIELDS,'revision')])
+            self.product_rows[r['sku']]=dict(r);self.product_tree.insert('','end',iid=r['sku'],values=[('Pendiente: polo MC/ML' if c=='categoria' and pending_polo(c,r[c]) else 'Sin clasificar: categoria' if c=='revision' and pending_polo('categoria',r['categoria']) else r[c]) for c in ('sku','descripcion',*FIELDS,'revision')])
         self.status.set(f'Productos encontrados: {total}. Mostrando {len(self.product_rows)}. Usa Buscar para localizar un SKU concreto.')
 
     def choose_product(self,_=None):
         selected=self.product_tree.selection()
         if not selected:return
-        self.selected_sku=selected[0];r=self.product_rows[self.selected_sku]
-        for f,var in self.product_vars.items():var.set(r[f] if r[f]!='Sin clasificar' else '')
+        self.selected_sku=selected[0];r=self.product_rows.get(self.selected_sku)
+        if r is None:return
+        if getattr(self,'last_rule_context',{}).get('sku')!=self.selected_sku:self.last_rule_context={}
+        self.update_rule_suggestions()
+        for f,var in self.product_vars.items():var.set(r[f] if r[f]!='Sin clasificar' and not pending_polo(f,r[f]) else '')
         origin=self.db.execute('SELECT detalle FROM clasificacion_origen WHERE sku=? AND descripcion=?',(r['sku'],r['descripcion'])).fetchone();sources=json.loads(origin[0]) if origin else {}
         labels=[]
         for f in FIELDS:
@@ -71,31 +347,110 @@ class ClassificationEditor:
         self.source_text.set('SKU '+r['sku']+' · '+' | '.join(labels))
 
     def changed(self,message):
-        from filtros import filter_values
+        from filtros import filter_values,dimension_expr
         for field,var in self.owner.filters.items():
-            current=filter_values(var.get());table='productos' if field in ('linea','temporada','sku_padre') else 'ventas';valid={r[0] for r in self.db.execute('SELECT DISTINCT '+field+' FROM '+table)}
-            if current and any(v not in valid for v in current):var.set([v for v in current if v in valid])
+            current=filter_values(var.get())
+            if not current:continue
+            if field not in ('tienda','categoria','modelo','talla','color','linea','temporada','sku_padre','familia'):continue
+            expr=dimension_expr(field)
+            valid={r[0] for r in self.db.execute('SELECT DISTINCT '+expr+' FROM ventas v LEFT JOIN productos p ON p.sku=v.sku')}
+            if any(v not in valid for v in current):var.set([v for v in current if v in valid])
         self.owner.refresh();self.refresh();self.status.set(message)
 
+    def run_catalog_job(self,title,action,summary=None,after_success=None,mutates=True):
+        import queue,threading,sqlite3
+        if self.owner.connection_busy():
+            messagebox.showinfo('Operación en curso','Espera a que termine la operación actual.',parent=self.window);return
+        filename=self.db.execute('PRAGMA database_list').fetchone()[2]
+        self.owner.catalog_busy=True
+        dialog=tk.Toplevel(self.owner.root);dialog.title(title);dialog.transient(self.owner.root);dialog.resizable(False,False)
+        dialog.protocol('WM_DELETE_WINDOW',lambda:None)
+        body=ttk.Frame(dialog,padding=16);body.pack(fill='both',expand=True)
+        phase=tk.StringVar(value=title+'…');ttk.Label(body,textvariable=phase,wraplength=420,font=('Segoe UI',11,'bold')).pack(anchor='w',pady=(0,8))
+        ttk.Label(body,text='Espera a que termine. Tus datos se conservan durante el proceso.',wraplength=420).pack(anchor='w')
+        bar=ttk.Progressbar(body,mode='indeterminate',length=320);bar.pack(fill='x',pady=12);bar.start(12)
+        from ventana_area import fit_window
+        fit_window(dialog,self.owner.root,480,180)
+        dialog.grab_set();dialog.update_idletasks()
+        results=queue.Queue()
+        def work():
+            try:
+                with sqlite3.connect(filename,timeout=30) as db:
+                    db.row_factory=sqlite3.Row
+                    result=action(db)
+                db.close()
+                results.put((True,result))
+            except Exception as exc:results.put((False,str(exc)))
+        def close():
+            self.owner.catalog_busy=False
+            if dialog.winfo_exists():
+                try:dialog.grab_release()
+                except tk.TclError:pass
+                dialog.destroy()
+        def finish(result):
+            try:
+                if mutates:self.changed(summary(result) if summary else 'Cambios guardados.')
+                if after_success:after_success(result)
+            except Exception as exc:
+                close()
+                messagebox.showerror('Actualizar vista',('Los cambios se guardaron, pero no se pudo actualizar la vista: ' if mutates else 'No se pudo mostrar el resultado: ')+str(exc),parent=self.window);return
+            bar.stop();bar.configure(mode='determinate',maximum=100,value=100)
+            phase.set(summary(result) if summary else 'Operación completada.')
+            ttk.Button(body,style='Compact.TButton',text='Cerrar',command=close).pack(anchor='e')
+            dialog.protocol('WM_DELETE_WINDOW',close);dialog.after(1500,close)
+        def poll():
+            try:ok,result=results.get_nowait()
+            except queue.Empty:dialog.after(80,poll);return
+            if not ok:
+                close();messagebox.showerror(title,result,parent=self.window);return
+            phase.set('Actualizando tablas y gráficos…' if mutates else 'Preparando resultado…')
+            dialog.update_idletasks();dialog.after(30,lambda:finish(result))
+        if filename:
+            threading.Thread(target=work,daemon=True).start();dialog.after(80,poll)
+        else:
+            def local_work():
+                try:results.put((True,action(self.db)))
+                except Exception as exc:results.put((False,str(exc)))
+                poll()
+            dialog.after(30,local_work)
+
     def save_product(self):
-        if not getattr(self,'selected_sku',None):messagebox.showinfo('Clasificación','Selecciona primero un producto.',parent=self.window);return
-        try:
-            count=save_overrides(self.db,[{'sku':self.selected_sku,**{f:v.get() for f,v in self.product_vars.items()}}]);self.changed(f'Corrección guardada para el SKU {self.selected_sku}. Clasificaciones actualizadas: {count}.')
-        except (ValueError,TypeError) as e:messagebox.showerror('Revisar corrección',str(e),parent=self.window)
+        if not getattr(self,'selected_sku',None):
+            messagebox.showinfo('Clasificación','Selecciona primero un producto.',parent=self.window);return
+        sku=self.selected_sku;original=dict(self.product_rows[sku]);values={f:clean_value(v.get()) for f,v in self.product_vars.items()}
+        fields=edited_fields(original,values)
+        if not fields:
+            messagebox.showinfo('Clasificación','No hay cambios en este SKU.',parent=self.window);return
+        previous=self.db.execute('SELECT * FROM catalogo WHERE sku=?',(sku,)).fetchone()
+        # Only the fields the user changed become manual overrides. Other fields keep their rules.
+        row={'sku':sku,**{f:values[f] if f in fields else clean_value(previous[f]) if previous else '' for f in FIELDS}}
+        context={'sku':sku,'original':original,'values':values,'fields':fields}
+        def retain(_):
+            if sku in self.product_rows:
+                self.product_tree.selection_set(sku);self.product_tree.see(sku);self.choose_product()
+            else:
+                # A corrected product can leave a pending-only filter; keep the correction available for a rule.
+                for f,var in self.product_vars.items():var.set(values[f])
+                self.source_text.set('SKU '+sku+' guardado. Ya no coincide con el filtro actual; puedes crear una regla con la corrección.')
+            self.last_rule_context=context
+            self.update_rule_suggestions()
+        self.run_catalog_job('Guardando SKU',lambda db:save_overrides(db,[row]),lambda count:f'SKU {sku} guardado. Clasificaciones actualizadas: {count}.',retain)
 
     def build_rules(self):
-        tools=ttk.Frame(self.rules,padding=8);tools.pack(fill='x');self.rule_search=tk.StringVar();entry=ttk.Entry(tools,textvariable=self.rule_search,width=30);entry.pack(side='left');entry.bind('<Return>',lambda e:self.refresh_rules());ttk.Button(tools,text='Buscar regla',command=self.refresh_rules).pack(side='left',padx=6)
-        self.only_conflicts=tk.BooleanVar();ttk.Checkbutton(tools,text='Solo conflictos del Excel',variable=self.only_conflicts,command=self.refresh_rules).pack(side='left');ttk.Button(tools,text='Exportar diccionario CSV',command=self.export_rules).pack(side='right')
+        tools=ttk.Frame(self.rules,padding=(5,3));tools.pack(fill='x');self.rule_search=tk.StringVar();entry=ttk.Entry(tools,textvariable=self.rule_search,width=30);entry.pack(side='left');entry.bind('<Return>',lambda e:self.refresh_rules());ttk.Button(tools,style='Compact.TButton',text='Buscar regla',command=self.refresh_rules).pack(side='left',padx=6)
+        self.only_conflicts=tk.BooleanVar();ttk.Checkbutton(tools,text='Solo conflictos del Excel',variable=self.only_conflicts,command=self.refresh_rules).pack(side='left');ttk.Button(tools,style='Compact.TButton',text='Exportar diccionario CSV',command=self.export_rules).pack(side='right')
         self.rule_tree=self.tree(self.rules,[('activo','Estado',100),('campo','Campo',95),('patron','Patrón',280),('valor','Significado',160),('modo','Coincidencia',145),('prioridad','Prioridad',75),('nota','Origen y observación',280)])
         self.rule_tree.bind('<<TreeviewSelect>>',self.choose_rule)
-        form=ttk.LabelFrame(self.rules,text='Crear o editar una regla',padding=8);form.pack(fill='x',pady=7);self.rule_vars={'campo':tk.StringVar(value='modelo'),'patron':tk.StringVar(),'valor':tk.StringVar(),'modo':tk.StringVar(value='Palabra/frase'),'prioridad':tk.StringVar(value='100'),'activo':tk.BooleanVar(value=True)}
+        form=ttk.LabelFrame(self.rules,text='Crear o editar una regla',padding=5);form.pack(side='bottom',fill='x',pady=(7,0),before=self.rule_tree.master);self.rule_boxes={};self.rule_vars={'campo':tk.StringVar(value='modelo'),'patron':tk.StringVar(),'valor':tk.StringVar(),'modo':tk.StringVar(value='Palabra/frase'),'prioridad':tk.StringVar(value='100'),'activo':tk.BooleanVar(value=True)}
         for i,(field,label,choices) in enumerate([('campo','Campo',FIELDS),('patron','Palabra o patrón',None),('valor','Significado',None),('modo','Coincidencia',MODES),('prioridad','Prioridad',None)]):
             col=ttk.Frame(form);col.grid(row=0,column=i,padx=4,sticky='ew');form.columnconfigure(i,weight=2 if field=='patron' else 1);ttk.Label(col,text=label).pack(anchor='w')
             if choices:box=ttk.Combobox(col,textvariable=self.rule_vars[field],values=choices,state='readonly',width=19 if field=='modo' else 10)
-            else:box=ttk.Entry(col,textvariable=self.rule_vars[field],width=24 if field=='patron' else 13)
+            elif field in ('patron','valor'):box=SuggestBox(col,textvariable=self.rule_vars[field],width=24 if field=='patron' else 18);self.rule_boxes[field]=box
+            else:box=ttk.Entry(col,textvariable=self.rule_vars[field],width=13)
             box.pack(fill='x')
+        self.rule_vars['campo'].trace_add('write',lambda *_:self.update_rule_suggestions())
         ttk.Checkbutton(form,text='Regla activa',variable=self.rule_vars['activo']).grid(row=1,column=0,sticky='w',pady=6)
-        tools=ttk.Frame(form);tools.grid(row=1,column=1,columnspan=4,sticky='ew');ttk.Button(tools,text='Nueva regla',command=self.new_rule).pack(side='left');ttk.Button(tools,text='Ver coincidencias',command=self.preview).pack(side='left',padx=6);ttk.Button(tools,text='Guardar y aplicar regla',command=self.save_rule).pack(side='left')
+        tools=ttk.Frame(form);tools.grid(row=1,column=1,columnspan=4,sticky='ew');ttk.Button(tools,style='Compact.TButton',text='Nueva regla',command=self.new_rule).pack(side='left');ttk.Button(tools,style='Compact.TButton',text='Ver coincidencias',command=self.preview).pack(side='left',padx=6);ttk.Button(tools,style='Compact.TButton',text='Guardar y aplicar regla',command=self.save_rule).pack(side='left')
         ttk.Label(form,text='Ejemplo: color, prefijo BLANC*, significado BLANCO. Palabra/frase respeta palabras completas. Mayor prioridad gana; si empata, gana el patrón más específico. La corrección por SKU siempre tiene prioridad.',wraplength=1120).grid(row=2,column=0,columnspan=5,sticky='w')
         palette=getattr(self.owner,'active_palette',{'card':'white','ink':'black'});self.preview_text=tk.Text(form,height=5,wrap='word',background=palette['card'],foreground=palette['ink']);self.preview_text.grid(row=3,column=0,columnspan=5,sticky='ew',pady=(6,0));self.preview_text.configure(state='disabled')
 
@@ -106,6 +461,17 @@ class ClassificationEditor:
             if not matches(' '.join(str(r[k]) for k in ('campo','patron','valor','nota')),query):continue
             self.rule_rows[r['id']]=dict(r);status='Activa' if r['activo'] else 'Por revisar' if r['nota'].startswith('Conflicto del Excel') else 'Desactivada'
             self.rule_tree.insert('','end',iid=r['id'],values=(status,LABELS[r['campo']],r['patron'],r['valor'],r['modo'],r['prioridad'],r['origen']+' · '+r['nota']))
+
+    def update_rule_suggestions(self):
+        if not hasattr(self,'rule_boxes') or not hasattr(self,'known_values'):return
+        field=self.rule_vars['campo'].get()
+        aliases=self.known_aliases.get(field,[])
+        vals=self.known_values.get(field,[])
+        self.rule_boxes['valor'].set_choices(vals,aliases)
+        words={p for p,_ in aliases}
+        sku=getattr(self,'selected_sku',None)
+        if sku in getattr(self,'product_rows',{}):words.update(str(self.product_rows[sku]['descripcion']).split())
+        self.rule_boxes['patron'].set_choices(words)
 
     def choose_rule(self,_=None):
         selected=self.rule_tree.selection()
@@ -118,8 +484,34 @@ class ClassificationEditor:
         for key,value in {'campo':'modelo','patron':'','valor':'','modo':'Palabra/frase','prioridad':'100','activo':True}.items():self.rule_vars[key].set(value)
 
     def from_product(self):
-        if not getattr(self,'selected_sku',None):return
-        self.new_rule();field='color' if self.product_vars['color'].get() else 'modelo';value=self.product_vars[field].get();self.rule_vars['campo'].set(field);self.rule_vars['patron'].set(value);self.rule_vars['valor'].set(value);self.tabs.select(self.rules)
+        context=getattr(self,'last_rule_context',{})
+        sku=getattr(self,'selected_sku',None)
+        if sku and sku in self.product_rows:
+            original=self.product_rows[sku];values={f:clean_value(v.get()) for f,v in self.product_vars.items()}
+            fields=edited_fields(original,values)
+            if fields or context.get('sku')!=sku:context={'sku':sku,'original':original,'values':values,'fields':fields}
+        if not context:
+            messagebox.showinfo('Crear regla','Selecciona un producto o corrige un campo primero.',parent=self.window);return
+        eligible=[f for f in FIELDS if clean_value(context['values'].get(f))]
+        changed=[f for f in context['fields'] if f in eligible]
+        if not eligible:
+            messagebox.showinfo('Crear regla','Completa primero el valor que quieres enseñar.',parent=self.window);return
+        def draft(field):
+            self.new_rule();self.rule_vars['campo'].set(field)
+            original=context['original'];value=context['values'][field];description=original.get('descripcion','')
+            self.rule_vars['patron'].set(suggested_pattern(description,original.get(field),value))
+            self.rule_vars['valor'].set(value)
+            self.rule_boxes['patron'].set_choices({p for p,_ in self.known_aliases.get(field,[])}|set(description.split()))
+            self.tabs.select(self.rules)
+            self.status.set('Regla de '+LABELS[field]+' a partir del SKU '+context['sku']+'. Revisa el patrón y las coincidencias antes de aplicar.')
+        if len(changed)==1:
+            draft(changed[0]);return
+        # Multiple or no edits: never silently prefer Color.
+        menu=tk.Menu(self.rule_from_button,tearoff=False)
+        for f in (changed or eligible):
+            menu.add_command(label=LABELS[f]+': '+context['values'][f],command=lambda f=f:draft(f))
+        try:menu.tk_popup(self.rule_from_button.winfo_rootx(),self.rule_from_button.winfo_rooty()+self.rule_from_button.winfo_height())
+        finally:menu.grab_release()
 
     def rule_value(self):
         values=dict(getattr(self,'edit_rule',{}));values.update({k:v.get() for k,v in self.rule_vars.items()})
@@ -128,18 +520,20 @@ class ClassificationEditor:
         return values
 
     def preview(self):
-        try:
-            r=self.rule_value();count,rows=preview(self.db,r);text=f"Coincidencias conocidas: {count}. Campo {r['campo']} → {r['valor']}\n"+'\n'.join(row['sku']+' · '+row['descripcion'] for row in rows)
+        try:r=self.rule_value()
+        except (ValueError,TypeError) as exc:messagebox.showerror('Revisar regla',str(exc),parent=self.window);return
+        def show(result):
+            count,rows=result;text=f"Coincidencias conocidas: {count}. Campo {r['campo']} → {r['valor']}\n"+'\n'.join(row['sku']+' · '+row['descripcion'] for row in rows)
             self.preview_text.configure(state='normal');self.preview_text.delete('1.0','end');self.preview_text.insert('1.0',text);self.preview_text.configure(state='disabled')
-        except (ValueError,TypeError) as e:messagebox.showerror('Revisar regla',str(e),parent=self.window)
+        self.run_catalog_job('Buscando coincidencias',lambda db:preview(db,r),lambda result:f'{result[0]} coincidencias encontradas.',show,mutates=False)
 
     def save_rule(self):
-        try:count=save_rule(self.db,self.rule_value());self.changed(f'Regla guardada. Clasificaciones actualizadas: {count}. También se aplicará a futuras descargas.');self.new_rule()
-        except (ValueError,TypeError) as e:messagebox.showerror('Revisar regla',str(e),parent=self.window)
+        try:r=self.rule_value()
+        except (ValueError,TypeError) as exc:messagebox.showerror('Revisar regla',str(exc),parent=self.window);return
+        self.run_catalog_job('Guardando y aplicando regla',lambda db:save_rule(db,r),lambda count:f'Regla guardada. Clasificaciones actualizadas: {count}.',lambda _:self.new_rule())
 
     def undo(self):
-        try:count=undo(self.db);self.changed(f'Último cambio deshecho. Clasificaciones actualizadas: {count}.')
-        except ValueError as e:messagebox.showinfo('Deshacer',str(e),parent=self.window)
+        self.run_catalog_job('Deshaciendo último cambio',undo,lambda count:f'Cambio deshecho. Clasificaciones actualizadas: {count}.')
 
     def export_rules(self):
         path=filedialog.asksaveasfilename(parent=self.window,defaultextension='.csv',initialfile='Diccionario_ByotSales.csv',filetypes=[('CSV para Excel','*.csv')])
@@ -148,4 +542,10 @@ class ClassificationEditor:
             writer=csv.writer(f,delimiter=';');writer.writerow(['campo','patron','valor','modo','prioridad','activo','origen','nota']);writer.writerows(tuple(r[k] for k in ('campo','patron','valor','modo','prioridad','activo','origen','nota')) for r in self.db.execute('SELECT * FROM reglas_clasificacion ORDER BY campo,patron'))
         self.status.set('Diccionario exportado para consulta. Los cambios se guardan desde este editor.')
 
-    def refresh(self):self.refresh_products();self.refresh_rules()
+    def revision(self):return (self.db.total_changes,self.db.execute('PRAGMA data_version').fetchone()[0])
+
+    def refresh_if_changed(self):
+        if getattr(self,'last_revision',None)!=self.revision():self.refresh()
+
+    def refresh(self):
+        self.refresh_products();self.refresh_rules();self.last_revision=self.revision()

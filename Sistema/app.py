@@ -427,7 +427,8 @@ class App:
         stop_states(self.db)
         root.title(MODULE.ventana)
         if not getattr(root,'_rt_switching',False):
-            root.geometry(f'{min(1320,root.winfo_screenwidth()-60)}x{min(900,root.winfo_screenheight()-80)}');root.minsize(900,520)
+            from ventana_area import fit_window
+            fit_window(root,root,1320,900,(900,520))
             if not getattr(root,'_rt_starting',False):root.state('zoomed')
         style=ttk.Style();style.theme_use('clam');style.configure('TFrame',background='#f3f5f9');style.configure('TLabel',background='#f3f5f9',font=('Segoe UI',10));style.configure('TButton',font=('Segoe UI',10),padding=8)
         style.configure('Title.TLabel',font=('Segoe UI',18,'bold'),foreground='#17315b');style.configure('Treeview',rowheight=26,font=('Segoe UI',10));style.configure('Treeview.Heading',font=('Segoe UI',10,'bold'))
@@ -446,9 +447,7 @@ class App:
         wrap_toolbar(header,header_left,appearance,wrapped_anchor='e')
         self.theme_choice=tk.StringVar(value=load_theme(ROOT))
         self.vision_choice=tk.StringVar(value=load_vision(ROOT))
-        look=ttk.Menubutton(appearance,text='Apariencia',style='Compact.TMenubutton')
-        look.pack(side='right')
-        look_menu=tk.Menu(look,tearoff=False);look.configure(menu=look_menu)
+        look_menu=tk.Menu(appearance,tearoff=False)
         theme_menu=tk.Menu(look_menu,tearoff=False)
         vision_menu=tk.Menu(look_menu,tearoff=False)
         look_menu.add_cascade(label='Tema',menu=theme_menu)
@@ -456,54 +455,30 @@ class App:
         for label in PALETTES:theme_menu.add_radiobutton(label=label,variable=self.theme_choice,value=label,command=self.apply_theme)
         for label in VISION_MODES:vision_menu.add_radiobutton(label=label,variable=self.vision_choice,value=label,command=self.apply_theme)
         self.appearance_menus=(look_menu,theme_menu,vision_menu)
-        self.appearance_button=look
 
         from logo_marca import MarcaLogo
         self.brand_logo=MarcaLogo(brandbar,self.module)
         self.brand_logo.pack(side='left',padx=(0,7))
         heading=ttk.Frame(brandbar);heading.pack(side='left')
-        self.brand_heading=ttk.Label(heading,text=self.module.nombre,style='BrandTitle.TLabel',takefocus=True,cursor='hand2')
+        self.brand_heading=ttk.Label(heading,text=self.module.nombre,style='BrandTitle.TLabel')
         self.brand_heading.pack(anchor='w')
-        self.brand_context=tk.Menu(brandbar,tearoff=False)
-        self.brand_context.add_command(label='Editar marca',command=self.edit_module)
-        self.brand_context.add_command(label='Importar respaldo',command=self.import_portable_catalog)
-        self.brand_context.add_command(label='Exportar respaldo',command=self.export_portable_catalog)
-        self.brand_context.add_separator()
-        from catalogo_tutorial import tutorial
-        self.brand_context.add_command(label='Tutorial',command=lambda:tutorial(self.root))
-        def show_context(event):
-            try:
-                x=event.x_root if event.type==tk.EventType.ButtonPress else self.brand_heading.winfo_rootx()
-                y=event.y_root if event.type==tk.EventType.ButtonPress else self.brand_heading.winfo_rooty()+self.brand_heading.winfo_height()
-                self.brand_context.tk_popup(x,y)
-            finally:self.brand_context.grab_release()
-            return 'break'
-        for widget in (self.brand_heading,self.brand_logo,heading):
-            widget.bind('<Button-3>',show_context,add='+')
-        self.brand_heading.bind('<Shift-F10>',show_context,add='+')
         picker=ttk.Frame(brandbar);picker.pack(side='left',padx=(12,0))
         self.brand_picker=picker
         selector=ttk.Menubutton(picker,text='Marcas',style='Compact.TMenubutton')
         selector.pack(side='left',padx=(0,4))
         menu=tk.Menu(selector,tearoff=False);selector.configure(menu=menu)
         for module in MODULOS:menu.add_command(label=module.nombre,command=lambda m=module.id:self.change_brand(m))
-        ttk.Button(picker,text='+ Añadir marca o módulo',style='Compact.TButton',command=self.add_module).pack(side='left',padx=(0,4))
+        menu.add_separator()
+        menu.add_command(label='+ Añadir marca',command=self.add_module)
 
         style.configure('BrandTitle.TLabel',font=('Segoe UI',14,'bold'))
         style.layout('Header.TNotebook.Tab',[('null',{'sticky':'nswe'})])
         tabs=ttk.Notebook(frame,style='Header.TNotebook');tabs.pack(fill='both',expand=True);self.tabs=tabs
-        self.view=ttk.Frame(tabs,padding=10);self.imports=ttk.Frame(tabs,padding=15);self.auto=ttk.Frame(tabs,padding=15)
-        tabs.add(self.view,text='Ventas y tendencias');tabs.add(self.imports,text='Importar y revisar');tabs.add(self.auto,text='Descargas diarias')
-        self.section_buttons={}
-        for section,label in [(self.view,'Ventas y tendencias'),(self.imports,'Importar y revisar'),(self.auto,'Descargas diarias')]:
-            if EXCEL_COMERCIAL and section is self.auto:continue
-            btn=ttk.Button(navigation,text=label,style='Section.TButton',command=lambda page=section:tabs.select(page))
-            btn.pack(side='left',padx=(0,3));self.section_buttons[str(section)]=btn
-        def sync_section(event=None):
-            selected=tabs.select()
-            for page,btn in self.section_buttons.items():btn.state(['selected' if page==selected else '!selected'])
-        tabs.bind('<<NotebookTabChanged>>',sync_section,add='+')
-        sync_section()
+        self.view=ttk.Frame(tabs,padding=10);self.imports=ttk.Frame(tabs,padding=15);self.auto=ttk.Frame(tabs,padding=15);self.catalog=ttk.Frame(tabs,padding=15)
+        for page,label in ((self.view,'Ventas'),(self.imports,'Importar ventas'),(self.auto,'Descargas'),(self.catalog,'Catálogo')):
+            tabs.add(page,text=label)
+        self.brand_menu=menu
+        self.navigation= navigation
         self.build_view()
         self.build_portable_catalog()
         if EXCEL_COMERCIAL:
@@ -514,6 +489,9 @@ class App:
             self.update_options.pack_forget()
         else:
             self.build_import();self.build_auto();root.after(10000,self.tick)
+        from navegacion import BrandNavigation
+        self.brand_navigation=BrandNavigation(self,self.navigation,appearance)
+        self.appearance_menus=(*self.appearance_menus,self.brand_menu,*self.brand_navigation.menus)
         self.refresh()
         if hasattr(self,'apply_theme'):self.apply_theme(save=False)
         root._rt_active_panel=self
@@ -600,12 +578,15 @@ class App:
             self.end.set(end.isoformat())
 
     def build_portable_catalog(self):
-        row=ttk.LabelFrame(self.imports,text='Catálogo y ficha de la marca',padding=8);row.pack(fill='x',pady=(0,8))
-        from catalogo_tutorial import tutorial
-        ttk.Button(row,text='Importar respaldo',command=self.import_portable_catalog).pack(side='left',padx=(0,6))
-        ttk.Button(row,text='Exportar respaldo',command=self.export_portable_catalog).pack(side='left',padx=(0,6))
-        ttk.Button(row,text='Tutorial',command=lambda:tutorial(self.root)).pack(side='left',padx=(0,6))
-        ttk.Button(row,text='Configurar marca',command=self.edit_module).pack(side='left')
+        row=ttk.Frame(self.catalog);row.pack(fill='x',pady=(0,3))
+        ttk.Label(row,text='Catálogo',style='Title.TLabel').pack(side='left')
+        actions=ttk.Frame(row);actions.pack(side='right')
+        ttk.Button(actions,style='Compact.TButton',text='Exportar catálogo para revisión',command=self.export_catalog).pack(side='left',padx=(0,6))
+        ttk.Button(actions,style='Compact.TButton',text='Importar catálogo revisado (CSV)',command=self.import_catalog).pack(side='left',padx=(0,12))
+        ttk.Button(actions,style='Compact.TButton',text='Exportar respaldo',command=self.export_portable_catalog).pack(side='left',padx=(0,6))
+        ttk.Button(actions,style='Compact.TButton',text='Importar respaldo',command=self.import_portable_catalog).pack(side='left',padx=(0,6))
+        from editor_clasificacion import ClassificationEditor
+        self.catalog_editor=ClassificationEditor(self,parent=self.catalog)
     def import_portable_catalog(self):
         if self.connection_busy():messagebox.showwarning('Catálogo','Termina la actualización antes de importar el catálogo.',parent=self.root);return
         path=filedialog.askopenfilename(parent=self.root,filetypes=[('Catálogo ByotSales','*.json *.xlsx'),('Excel','*.xlsx'),('JSON','*.json')])
@@ -614,8 +595,8 @@ class App:
         try:
             data=read_backup(path);n=counts(data)
             if not messagebox.askokcancel('Importar catálogo',f"{n['productos']} fichas, {n['reglas']} reglas y {n['tipos']} tipos. Se conservarán tus ventas y correcciones.",parent=self.root):return
-            result=import_data(self.db,data,reclassificar=not self.excel_comercial);self.refresh()
-            messagebox.showinfo('Catálogo importado',f"Se importó el respaldo. Clasificaciones actualizadas: {result['clasificaciones_actualizadas']}. Ventas y reportes intactos.",parent=self.root)
+            commercial=self.excel_comercial
+            self.catalog_editor.run_catalog_job('Importando respaldo',lambda db:import_data(db,data,reclassificar=not commercial),lambda result:f"Respaldo importado. Clasificaciones actualizadas: {result['clasificaciones_actualizadas']}.")
         except (ValueError,OSError,sqlite3.Error,RuntimeError) as error:messagebox.showerror('Catálogo',str(error),parent=self.root)
     def export_portable_catalog(self):
         from catalogo_portable import export_data,write_backup
@@ -691,9 +672,6 @@ class App:
         self.reports.pack(fill='both',expand=True)
         self.master_summary=tk.StringVar();ttk.Label(self.imports,textvariable=self.master_summary,wraplength=1000).pack(anchor='w',pady=8)
         ttk.Label(self.imports,text='Tu Excel anterior se conserva como referencia: sus fechas añadidas manualmente no se incorporan como ventas diarias.',wraplength=1000).pack(anchor='w',pady=12)
-        ttk.Button(self.imports,text='Exportar catálogo para revisión',command=self.export_catalog).pack(anchor='w')
-        ttk.Button(self.imports,text='Importar catálogo revisado (CSV)',command=self.import_catalog).pack(anchor='w',pady=5)
-        ttk.Button(self.imports,text='Editar productos y diccionario',command=self.open_classification).pack(anchor='w',pady=5)
 
     def build_auto(self):
         account=ttk.LabelFrame(self.auto,text='Configurar una vez para actualizar con un clic',padding=10);account.pack(fill='x',pady=(0,12))
@@ -838,18 +816,15 @@ class App:
             with open(p,encoding='utf-8-sig',newline='') as f:rows=list(csv.DictReader(f))
             if not rows or not {'sku','categoria','modelo','talla','color'}<=set(rows[0]):raise ValueError('Usa las columnas del catálogo exportado.')
             from clasificacion import save_overrides
-            save_overrides(self.db,rows)
-            self.refresh();messagebox.showinfo('Catálogo','Clasificaciones actualizadas.')
+            self.catalog_editor.run_catalog_job('Importando catálogo revisado',lambda db:save_overrides(db,rows),lambda count:f'Catálogo importado. Clasificaciones actualizadas: {count}.')
         except Exception as e:messagebox.showerror('Revisar catálogo',str(e))
 
     def open_classification(self):
-        from editor_clasificacion import ClassificationEditor
-        previous=getattr(self,'classification_window',None)
-        if previous is not None and previous.winfo_exists():previous.lift();return
-        editor=ClassificationEditor(self);self.classification_window=editor.window
+        self.tabs.select(self.catalog)
+        self.catalog_editor.refresh_if_changed()
 
     def connection_busy(self):
-        return bool(getattr(self,'updating',False) or getattr(self,'manual_fetch_busy',False))
+        return bool(getattr(self,'updating',False) or getattr(self,'manual_fetch_busy',False) or getattr(self,'catalog_busy',False))
 
     def close_idle_collector(self):
         # The process can remain alive between jobs. Close its input so Node
@@ -974,7 +949,7 @@ class App:
 
     def tick(self):
         now=datetime.now()
-        if self.enabled.get() and now.strftime('%H:%M')==self.hour.get() and self.last_run!=now.date():
+        if not self.connection_busy() and self.enabled.get() and now.strftime('%H:%M')==self.hour.get() and self.last_run!=now.date():
             self.last_run=now.date()
             if hasattr(self,'update_reports'):self.update_reports(scheduled=True)
             else:
@@ -1011,6 +986,8 @@ def run_window():
     root.after(100,reveal)
     if '--configurar-cuenta' in sys.argv and not EXCEL_COMERCIAL:instance.tabs.select(instance.auto)
     if '--actualizar' in sys.argv and not EXCEL_COMERCIAL:root.after(1200,instance.update_reports)
+    from keyboard_nav import install
+    install(root)
     root.mainloop()
 
 def main():

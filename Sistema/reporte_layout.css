@@ -18,8 +18,8 @@ body[data-layout] .chart-linea{grid-column:1}
 body[data-layout] .chart-modelo{grid-column:2}
 body[data-layout] .chart-color{grid-column:3}
 body[data-layout] .trend-card{grid-column:1/3}
-body[data-layout] .chart-familia{grid-column:3}
-body[data-layout] .chart-talla{grid-column:1/-1}
+/* La familia conserva sus filtros y detalle sin ranking independiente. */
+body[data-layout] .chart-talla{grid-column:3}
 body[data-layout] .chart{min-height:0}
 body[data-layout] .tools{gap:8px}
 body[data-layout] .chart-card h2,body[data-layout] .trend-card h2{font-size:16px;margin:0;color:var(--navy)}
@@ -171,3 +171,29 @@ body[data-layout=escritorio] .store-columns .chart-caption{grid-column:1/-1}
  body[data-layout] .scroll-gated,body[data-layout] .scroll-gated.scroll-active{overflow-y:auto;overscroll-behavior:auto}
 }
 @media print{body[data-layout] .scroll-gated{overflow:visible;max-height:none}}
+
+/* Full-detail explorer: same rows on PC and phone, lightweight batches. */
+body[data-layout] .movement-table{max-height:66vh;overflow:auto}
+body[data-layout] .movement-table table{min-width:1150px}
+body[data-layout] .movement-table tr{cursor:pointer}
+body[data-layout] .movement-table tr:focus-visible{outline:2px solid var(--accent)}
+body[data-layout] .movement-controls{flex-wrap:wrap}
+body[data-layout] .movement-controls input{flex:1 1 240px}
+body[data-layout=movil] .movement-controls>*{width:100%;max-width:100%;flex:1 1 100%}
+body[data-layout=movil] .movement-table{max-height:none;overflow:visible}
+body[data-layout=movil] .movement-table table{min-width:0}
+body[data-layout=movil] .movement-table td{overflow-wrap:anywhere;gap:12px}
+body[data-layout=movil] .movement-table td:before{max-width:50%}
+body[data-layout=movil] .chart-metric-controls button{min-height:44px}
+
+body[data-layout] .variance-board{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+body[data-layout] .variance-tienda{grid-column:1/-1}
+body[data-layout] .variance-card{min-width:0}
+body[data-layout] .variance-card .tools{flex-wrap:wrap;gap:6px}
+body[data-layout] .variance-totals{font-size:13px;line-height:1.45}
+body[data-layout=movil] .variance-board{grid-template-columns:minmax(0,1fr)}
+@media(max-width:1000px){body[data-layout=escritorio] .variance-board{grid-template-columns:minmax(0,1fr)}}
+
+body[data-layout] .variance-priority{border-left:3px solid var(--accent);background:var(--bg);padding:10px;margin:5px 0 10px;min-width:0;overflow-wrap:anywhere}
+body[data-layout] .priority-summary{margin:5px 0;font-size:13px;line-height:1.5}
+body[data-layout] .variance-priority button{margin-top:6px}

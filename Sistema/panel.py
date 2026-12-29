@@ -70,7 +70,7 @@ def draw_summary(canvas,key,kpis):
     canvas.create_text(14,main_y+main_height/2,text=value,anchor='w',fill=NAVY,font=('Segoe UI',size,'bold'),tags='summary_value')
     if comparative:
         units=key=='units';base=kpis.get('unidades_base' if units else 'ventas_base');index=kpis.get('indice_unidades' if units else 'indice_ventas')
-        color=index_color(index);label='Anterior' if kpis.get('base_anio_anterior',True) else 'Base'
+        color=index_color(index);label=kpis.get('base_label') or ('Anterior' if kpis.get('base_anio_anterior',True) else 'Base')
         r=ring_radius;x=w-14-r;y=main_y+main_height/2
         canvas.create_text(14,body_y,text=label+': '+(number(base) if units else money(base)),anchor='nw',width=w-28,fill=MUTED,font=('Segoe UI',10),tags='summary_reference')
         difference=summary_difference(kpis,units)
@@ -107,7 +107,7 @@ def index_color(index):
     return BLUE
 
 def ranking_rows(db,ids,filters=None,comparable=False,only=None):
-    groups={'tienda':'v.tienda','linea':"COALESCE(NULLIF(p.linea,''),'Sin ficha')",'modelo':"COALESCE(NULLIF(v.modelo,''),'Sin clasificar')",'color':"COALESCE(NULLIF(v.color,''),'Sin clasificar')",'familia':"COALESCE(NULLIF(p.estilo,''),NULLIF(v.modelo,''),'Sin clasificar')"}
+    groups={'tienda':'v.tienda','linea':"CASE WHEN UPPER(TRIM(COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha'))) IN ('POLO','POLOS') THEN 'Sin clasificar' ELSE COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha') END",'modelo':"COALESCE(NULLIF(v.modelo,''),'Sin clasificar')",'color':"COALESCE(NULLIF(v.color,''),'Sin clasificar')",'familia':"COALESCE(NULLIF(p.estilo,''),NULLIF(v.modelo,''),'Sin clasificar')"}
     groups['talla']="COALESCE(NULLIF(v.talla,''),'Sin clasificar')"
     from filtros import filter_values,sql_filters
     filtered_catalog=any(filter_values((filters or {}).get(k)) for k in ('linea','temporada','sku_padre','familia'))

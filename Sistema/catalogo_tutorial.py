@@ -2,7 +2,9 @@ import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 from catalogo_portable import write_backup,sample
 def tutorial(parent):
- w=tk.Toplevel(parent);w.title('Tutorial · ficha de productos y respaldo');w.geometry('670x490');w.transient(parent)
+ w=tk.Toplevel(parent);w.title('Tutorial · ficha de productos y respaldo');w.transient(parent)
+ from ventana_area import fit_window
+ fit_window(w,parent,670,490)
  body=ttk.Frame(w,padding=20);body.pack(fill='both',expand=True)
  ttk.Label(body,text='Organiza tus ventas por producto',font=('Segoe UI',17,'bold')).pack(anchor='w',pady=(0,10))
  text=tk.Text(body,wrap='word',height=18,font=('Segoe UI',10));text.pack(fill='both',expand=True)

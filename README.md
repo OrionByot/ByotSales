@@ -6,19 +6,21 @@ Aplicación libre de análisis de ventas y reportes comerciales, creada por **Or
 
 Microsoft Defender detectó el instalador v2.10.1 como `Trojan:Win32/Wacatac.B!ml` y el paquete interno como `Trojan:Script/Wacatac.C!ml`. Estamos investigando si se trata de una detección errónea. No ejecutes el instalador ni desactives la protección hasta concluir la revisión.
 
-## Descargas para Windows (en revisión)
+## ByotSales v2.11.0 - nueva versión de código fuente
 
-**[Descargar el instalador ligero de Windows (v2.10.1)](https://github.com/OrionByot/ByotSales/releases/download/v2.10.1/ByotSales-Setup-x64.exe)** — **no ejecutar hasta que concluya la revisión**.
+- Panel visual y Variación de ventas centralizados, con prioridades de caídas y compensaciones.
+- Comparación histórica configurable por año y filtros cruzados con selección múltiple.
+- Navegación por teclado: Tab desde el cursor, flechas, Enter, Escape y Ctrl+Tab.
+- Catálogo integrado, autocompletado, ficha original y reglas de clasificación.
+- Exportación HTML comprimida sin pérdida, con todos los paneles y datos interactivos; consulta de actualizaciones de GitHub.
 
-[Instalador sin conexión](https://github.com/OrionByot/ByotSales/releases/download/v2.10.1/ByotSales-Setup-x64-Offline.exe) · [Todas las versiones](https://github.com/OrionByot/ByotSales/releases) · [Compilación verificada](https://github.com/OrionByot/ByotSales/actions/runs/52575542484).
-
-Windows 10/11 de 64 bits está disponible. Windows 7, ordenadores de 32 bits, Linux y Android requieren compilaciones y validación propias. La versión 2.10.1 corrige el error de validación del proveedor Oechsle de v2.10.0.
+El instalador de v2.11.0 queda pendiente de compilación y revisión de seguridad; no se publica un binario no verificado. Consulta las [versiones publicadas](https://github.com/OrionByot/ByotSales/releases). No ejecutes el instalador v2.10.1 mientras continúe la revisión de Defender.
 
 ## Funciones
 
 - Registro independiente de marcas y módulos, con logos personalizados.
 - Importación y exportación de catálogos privados en JSON y Excel, con tutorial y plantilla ficticia.
-- Clic derecho en la marca para editarla, importar o exportar sus fichas.
+- Configuración centralizada: editar marca, respaldos, tutorial, apariencia y actualizaciones.
 - Importación manual de reportes y conexión automática compatible con Oechsle.
 - Análisis de ventas, precios, unidades, tiendas y modelos con filtros interactivos.
 - Exportación HTML para escritorio y móvil.

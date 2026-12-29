@@ -79,19 +79,23 @@ def visual_class(base):
             date_field(controls,var).pack(side='left')
         self.consult_button=tk.Button(controls,text='Consultar',width=10,borderwidth=0,highlightthickness=0,command=self.refresh,bg=NAVY,fg='white',activebackground=BLUE,activeforeground='white',font=('Segoe UI',10,'bold'),relief='flat',padx=9,pady=5,cursor='hand2')
         self.consult_button.pack(side='left',padx=(9,4))
-        self.range_button=ttk.Menubutton(controls,text='Rango',style='Compact.TMenubutton')
+        self.range_button=ttk.Menubutton(controls,text='Periodo',style='Compact.TMenubutton')
         self.range_button.pack(side='left')
         self.range_menu=tk.Menu(self.range_button,tearoff=False);self.range_button.configure(menu=self.range_menu)
-        self.range_menu.add_command(label='Meses / año',command=self.choose_months)
-        self.range_menu.add_command(label='Selección avanzada',command=self.toggle_advanced_periods)
-        self.base_period_box=ttk.LabelFrame(self.view,text='Periodo base',padding=(7,2))
-        for idx,(label,var) in enumerate(zip(('Desde','Hasta'),(self.base_start,self.base_end))):
+        self.range_menu.add_command(label='Elegir meses',command=self.choose_months)
+        self.personalized_enabled=tk.BooleanVar(value=False)
+        self.range_menu.add_checkbutton(label='Comparación personalizada',variable=self.personalized_enabled,command=self.toggle_advanced_periods)
+        self.base_period_box=ttk.Frame(controls)
+        ttk.Label(self.base_period_box,text='/',font=('Segoe UI',18,'bold')).pack(side='left',padx=(8,8))
+        for idx,(label,var) in enumerate(zip(('Base desde','Hasta'),(self.base_start,self.base_end))):
             ttk.Label(self.base_period_box,text=label).pack(side='left',padx=(0 if idx==0 else 8,5))
             date_field(self.base_period_box,var).pack(side='left',pady=1)
-        mode=ttk.Combobox(self.base_period_box,textvariable=self.comparison_mode,values=['Año anterior','Periodo libre'],state='readonly',width=16)
-        mode.pack(side='left',padx=(8,2));mode.bind('<<ComboboxSelected>>',lambda e:(self.sync_base_dates(),self.refresh()))
-        self.sync_base_dates()
-        for var in (self.start,self.end):var.trace_add('write',lambda *_:self.sync_base_dates())
+        self.historical_offset=1;self.base_year_choice=tk.StringVar(value='Año anterior')
+        self.base_year_box=ttk.Combobox(controls,textvariable=self.base_year_choice,values=(),state='readonly',width=17)
+        self.base_year_box.pack(side='left',before=self.consult_button,padx=(7,0))
+        self.base_year_box.bind('<<ComboboxSelected>>',self.change_historical_base)
+        self.sync_base_dates();self.refresh_base_year_choices()
+        for var in (self.start,self.end):var.trace_add('write',lambda *_:(self.sync_base_dates(),self.refresh_base_year_choices()))
         for var in (self.base_start,self.base_end):var.trace_add('write',self.base_edited)
         if not self.excel_comercial:
             from carga_rapida import open_quick_import
@@ -102,6 +106,14 @@ def visual_class(base):
         self.report_workspace=ttk.Frame(self.view)
         from panel_filtros import FilterSidebar
         self.filter_sidebar=FilterSidebar(self,self.report_workspace);self.filters_panel=self.filter_sidebar.frame;self.show_extra=False
+        def escape_clear_selection():
+            for field in self.filter_boxes.values():field.close_inline();field.stop_marquee()
+            for box in (getattr(self,'store_view_box',None),*getattr(self,'chart_switches',{}).values()):
+                popup=getattr(box,'_byot_metric_popup',None)
+                if popup is not None and popup.winfo_exists():popup.destroy();box._byot_metric_popup=None
+            self.deactivate_rank_scroll()
+            if any(var.get()!='Todas' for var in self.filters.values()):self.filter_sidebar.clear()
+        self.root._byot_clear_selections=escape_clear_selection
         self.update_options=tk.Button(self.update_actions,text='▾',width=2,padx=3,pady=5,
                                       font=('Segoe UI',10,'bold'),relief='flat',borderwidth=0,
                                       highlightthickness=0,cursor='hand2',command=self.open_update_options)
@@ -151,35 +163,33 @@ def visual_class(base):
         self.view.bind('<Map>',self.queue_status_layout,add='+')
         self.view.bind('<Unmap>',self.queue_status_layout,add='+')
         self.report_workspace.pack(fill='both',expand=True)
-        pages=ttk.Notebook(self.report_workspace);pages.pack(side='left',fill='both',expand=True);self.pages=pages
+        pages=ttk.Notebook(self.report_workspace,style="Header.TNotebook");pages.pack(side='left',fill='both',expand=True);self.pages=pages
         self.status.trace_add('write',self.sync_progress)
         overview=ttk.Frame(pages);detail=ttk.Frame(pages);quality=ttk.Frame(pages);ranking=ttk.Frame(pages);self.ranking_tab=ranking
         pages.add(overview,text='Panel visual');pages.add(detail,text='Detalle por periodo');pages.add(quality,text='KPI y calidad');pages.add(ranking,text='Rankings completos')
         if not self.excel_comercial:
             from variacion_anual import DeltaPanel
             variance=ttk.Frame(pages)
-            pages.insert(1,variance,text='Variación')
+            pages.insert(1,variance,text='Variación de ventas')
             self.delta_view=DeltaPanel(variance,self)
             pages.bind('<<NotebookTabChanged>>',lambda e:self.draw_variance(),add='+')
         self.kpi_details=ttk.Treeview(quality,columns=('indicador','valor','definicion'),show='headings',height=9)
         for col,title,width in [('indicador','Indicador',240),('valor','Valor',160),('definicion','Cálculo y alcance',650)]:self.kpi_details.heading(col,text=title);self.kpi_details.column(col,width=width)
         self.kpi_details.pack(fill='both',expand=True)
         ttk.Button(quality,text='Exportar KPI y definiciones',command=self.export_kpis).pack(anchor='e',pady=5)
-        # The notebook header has unused space beside its tabs. Place the shortcuts
-        # there, reserving a responsive fallback row only on narrow windows.
-        tools=ttk.Frame(overview);actions=ttk.Frame(self.report_workspace)
+        # Module/page selector is the single navigation route. The hidden notebook
+        # only switches views internally; contextual actions occupy their own row.
+        tools=ttk.Frame(self.view);tools.pack(fill='x',before=self.report_workspace,pady=(0,4));actions=ttk.Frame(tools);actions.pack(anchor='e')
         ttk.Style().configure('UpperAction.TButton',font=('Segoe UI',9),padding=(6,2))
         from temas import palette_for
         self.active_palette=palette_for(self.theme_choice.get(),self.vision_choice.get())
-        self.chart_metrics={key:'Ventas (S/)' for key in ('tienda','linea','modelo','color','familia','tendencia')};self.chart_switches={};self.chart_vars={}
+        self.chart_metrics={key:'Ventas (S/)' for key in ('tienda','linea','modelo','color','talla','tendencia')};self.chart_metrics['talla']='Unidades';self.chart_switches={};self.chart_vars={}
         self._last_chart_selection={};self.rank_scrollers={};self._active_rank=None
         ttk.Style().configure('Chart.TButton',font=('Segoe UI',10),padding=(5,3))
-        from comparacion_anual import open_year_comparison
         from analisis_modelo import open_model_analysis
         action_buttons=[]
-        for title,command in [('Analizar modelo',lambda:open_model_analysis(self)),('Comparar años',lambda:open_year_comparison(self)),('Clasificación',self.open_classification),('Exportar escritorio',lambda:self.export_interactive('escritorio')),('Exportar móvil',lambda:self.export_interactive('movil')),('Exportar Pareto',self.export_pareto)]:
-            if self.excel_comercial and title not in ('Comparar años','Exportar escritorio','Exportar móvil'):continue
-            action_buttons.append(ttk.Button(actions,text=title,style='UpperAction.TButton',command=command))
+        if not self.excel_comercial:action_buttons.append(ttk.Button(actions,text='Analizar modelo',style='UpperAction.TButton',command=lambda:open_model_analysis(self)))
+        action_buttons.append(ttk.Button(actions,text='Exportar HTML',style='UpperAction.TButton',command=self.export_interactive))
         self.filters_button=ttk.Button(actions,text='Filtros y opciones ▾',style='UpperAction.TButton',command=self.toggle_filters);action_buttons.append(self.filters_button)
         for i,button in enumerate(action_buttons):button.grid(row=0,column=i,padx=(3,0),pady=0)
         # Preserve the two calculation options, but remove their prominent buttons.
@@ -200,36 +210,26 @@ def visual_class(base):
         self.legend_labels=[]
         for text,color in [('Respecto al año anterior: ',MUTED),('▼ <90%',RED),('− 90% a <100%',YELLOW),('= 100% a 110%',GREEN),('▲ >110%',BLUE),('— Sin comparación','#888888')]:
             label=ttk.Label(legend,text=text,foreground=color,font=('Segoe UI',10,'bold'));label.pack(side='left',padx=(0,13));self.legend_labels.append(label)
-        # Calculate actual tab/shortcut widths, use a separate row only if needed.
-        from tkinter.font import Font
-        tab_font=Font(root=pages,font=ttk.Style().lookup('TNotebook.Tab','font') or 'TkDefaultFont')
+        # Wrap actions responsively without overlaying the content or reserving a
+        # second navigation strip. The page selector above is the sole route.
         shortcut_state=[None]
         def layout_shortcuts(event=None):
             if not actions.winfo_exists():return
-            width=pages.winfo_width()
+            width=tools.winfo_width()
             if width<100:return
             sizes=[button.winfo_reqwidth()+3 for button in action_buttons]
-            tabs=sum(tab_font.measure(pages.tab(tab,'text'))+22 for tab in pages.tabs())
-            header=sum(sizes)+tabs+18<=width
             rows=[];row=[];used=0
             for i,size in enumerate(sizes):
-                if not header and row and used+size>width-15:
+                if row and used+size>width-15:
                     rows.append(row);row=[];used=0
                 row.append(i);used+=size
             if row:rows.append(row)
-            plan=(header,tuple(tuple(row) for row in rows),pages.select())
+            plan=tuple(tuple(row) for row in rows)
             if shortcut_state[0]==plan:return
             shortcut_state[0]=plan
             for r,row in enumerate(rows):
                 for col,i in enumerate(row):action_buttons[i].grid_configure(row=r,column=col)
-            if header:
-                tools.pack_forget();actions.place(in_=pages,relx=1,x=-7,y=1,anchor='ne');actions.lift()
-            elif pages.select()==str(overview):
-                tools.configure(height=(max(b.winfo_reqheight() for b in action_buttons)+3)*len(rows)+4)
-                tools.pack(fill='x',before=legend);actions.place(in_=tools,relx=1,x=-7,y=2,anchor='ne');actions.lift()
-            else:actions.place_forget()
-        pages.bind('<Configure>',layout_shortcuts,add='+');pages.bind('<<NotebookTabChanged>>',layout_shortcuts,add='+')
-        pages.after_idle(layout_shortcuts)
+        tools.bind('<Configure>',layout_shortcuts,add='+');tools.after_idle(layout_shortcuts)
         body=ttk.Frame(overview);body.pack(fill='both',expand=True)
         self.dashboard_scroll=tk.Canvas(body,bg=BG,highlightthickness=0);bar=ttk.Scrollbar(body,orient='vertical',command=self.dashboard_scroll.yview);bar.pack(side='right',fill='y');self.dashboard_scroll.pack(side='left',fill='both',expand=True);self.dashboard_scroll.configure(yscrollcommand=bar.set)
         board=ttk.Frame(self.dashboard_scroll);board_id=self.dashboard_scroll.create_window((0,0),window=board,anchor='nw')
@@ -268,15 +268,25 @@ def visual_class(base):
         self.store_view_box=ttk.Combobox(stores.header,textvariable=self.store_view,values=modes,state='readonly',width=31)
         self.store_view_box.pack(side='right',padx=10,pady=5)
         self.store_view_box.bind('<<ComboboxSelected>>',lambda e:self.store_metric_changed())
+        from keyboard_nav import bind_metric_selector
+        bind_metric_selector(self.store_view_box,stores.canvas)
         self.canvas=tk.Canvas(board,bg='white',height=315,highlightthickness=0);self.canvas.grid(row=4,column=0,columnspan=2,sticky='nsew',padx=6,pady=(0,8))
         self.create_graph_switch(self.canvas,'tendencia')
         from escala_visual import install_scale
         self.curve_scale=install_scale(self.canvas,self.curve_grain,self.refresh_curve)
+        trend_metric=self.chart_switches['tendencia']
+        trend_scale=next(w for w in self.curve_scale.winfo_children() if isinstance(w,ttk.Combobox))
+        bind_metric_selector(trend_metric,self.canvas)
+        bind_metric_selector(trend_scale,self.canvas)
+        trend_metric.bind('<Down>',lambda e:(trend_scale.focus_set(),'break')[-1])
+        trend_scale.bind('<Up>',lambda e:(trend_metric.focus_set(),'break')[-1])
+
         self.rank_canvases={}
-        for key,title,row,col in [('linea','Ventas por línea',3,0),('modelo','Modelos',3,1),('color','Colores',3,2),('familia','Familias / estilos',4,2)]:
+        for key,title,row,col in [('linea','Ventas por línea',3,0),('modelo','Modelos',3,1),('color','Colores',3,2),('talla','Tallas vendidas',4,2)]:
             scroll=ScrollRank(board,'y',height=270);scroll.frame.grid(row=row,column=col,sticky='nsew',padx=6,pady=(0,8))
             self.rank_scrollers[key]=scroll;c=scroll.canvas;self.rank_canvases[key]=(c,title)
             self.create_graph_switch(scroll.header,key,fixed=True)
+            bind_metric_selector(self.chart_switches[key],c)
             c.bind('<Configure>',lambda e:self.request_dashboard_draw())
         def scroll_dashboard(event):
             self.deactivate_rank_scroll();self.dashboard_anchor.forget()
@@ -418,17 +428,50 @@ def visual_class(base):
             if self.status_preview.get()!=line:self.status_preview.set(line)
 
     def is_custom_comparison(self):
-        return hasattr(self,'comparison_mode') and self.comparison_mode.get()=='Periodo libre'
+        return hasattr(self,'comparison_mode') and self.comparison_mode.get()=='Comparación personalizada'
+
+    def refresh_base_year_choices(self):
+        if not hasattr(self,'base_year_box'):return
+        try:
+            a=date.fromisoformat(self.start.get());b=date.fromisoformat(self.end.get())
+        except ValueError:return
+        self.base_year_labels={('Contra '+str(a.year-i) if a.year==b.year else f'Contra hace {i} año'+('s' if i!=1 else '')):i for i in range(1,6) if a.year>i}
+        values=list(self.base_year_labels)
+        if not values:return
+        self.base_year_box.configure(values=values,state='disabled' if self.is_custom_comparison() else 'readonly')
+        self.base_year_choice.set('Personalizada' if self.is_custom_comparison() else next((k for k,v in self.base_year_labels.items() if v==self.historical_offset),values[0]))
+
+    def change_historical_base(self,event=None):
+        if self.is_custom_comparison():return
+        self.historical_offset=self.base_year_labels.get(self.base_year_choice.get(),1)
+        self.base_year_box.after_idle(self.base_year_box.selection_clear)
+        self.sync_base_dates();self.refresh()
+
+    def active_history_offset(self):
+        return 1 if self.is_custom_comparison() else getattr(self,'historical_offset',1)
+
+    def historical_base_label(self):
+        offset=self.active_history_offset()
+        try:
+            a=date.fromisoformat(self.start.get());b=date.fromisoformat(self.end.get())
+            if a.year==b.year:return str(a.year-offset)
+        except ValueError:pass
+        return 'hace '+str(offset)+' año'+('s' if offset!=1 else '')
 
     def toggle_advanced_periods(self):
         self.remember_filter_view()
-        self.advanced_periods=not self.advanced_periods
-        self.range_menu.entryconfigure(1,label='Selección simple' if self.advanced_periods else 'Selección avanzada')
+        self.advanced_periods=bool(self.personalized_enabled.get())
+        self.range_menu.entryconfigure(0,state='disabled' if self.advanced_periods else 'normal')
         if self.advanced_periods:
-            self.base_period_box.pack(anchor='w',before=self.report_workspace,pady=(0,5))
+            self.sync_base_dates()
+            self.comparison_mode.set('Comparación personalizada');self.refresh_base_year_choices()
+            self.base_year_box.pack_forget()
+            self.base_period_box.pack(side='left',before=self.consult_button)
+            self.refresh()
         else:
             self.base_period_box.pack_forget()
-            self.comparison_mode.set('Año anterior');self.sync_base_dates()
+            self.base_year_box.pack(side='left',before=self.consult_button,padx=(7,0))
+            self.comparison_mode.set('Año anterior');self.sync_base_dates();self.refresh_base_year_choices()
             self.refresh()
 
     def comparison_ranges(self):
@@ -442,12 +485,12 @@ def visual_class(base):
         try:
             for source,target in [(self.start,self.base_start),(self.end,self.base_end)]:
                 try:
-                    d=date.fromisoformat(source.get());target.set(d.replace(year=d.year-1,day=min(d.day,calendar.monthrange(d.year-1,d.month)[1])).isoformat())
+                    d=date.fromisoformat(source.get());target.set(d.replace(year=d.year-self.active_history_offset(),day=min(d.day,calendar.monthrange(d.year-self.active_history_offset(),d.month)[1])).isoformat())
                 except ValueError:pass
         finally:self.syncing_base=False
 
     def base_edited(self,*_):
-        if not self.syncing_base:self.comparison_mode.set('Periodo libre')
+        if not self.syncing_base:self.comparison_mode.set('Comparación personalizada');self.refresh_base_year_choices()
 
     def paint_progress(self,event=None):
         bar=self.progress_bar
@@ -529,7 +572,7 @@ def visual_class(base):
             for child in widget.winfo_children():recolor(child)
         self.root.configure(background=BG);recolor(self.root);self.paint_progress()
         if hasattr(self,'brand_logo'):self.brand_logo.apply_palette(palette)
-        for menu in (self.update_menu,self.update_running_menu,self.range_menu,self.brand_context,*self.appearance_menus):
+        for menu in (self.update_menu,self.update_running_menu,self.range_menu,*self.appearance_menus):
             menu.configure(bg=palette['card'],fg=palette['ink'],activebackground=palette['selected'],activeforeground=palette['ink'],disabledforeground=palette['muted'],selectcolor=palette['accent'],font=('Segoe UI',11))
         style.configure('BrandTitle.TLabel',background=BG,foreground=NAVY)
         for kind in ('Section.TButton','Compact.TMenubutton'):
@@ -618,6 +661,14 @@ def visual_class(base):
         self.cards['coverage'].set(f'{covered} '+('día' if covered==1 else 'días') if known else '—')
         from calidad import sales_kpis
         self.kpis=self.custom_panel['kpis'] if custom else sales_kpis(self.db,self.results,self.grain.get(),{key:var.get() for key,var in self.filters.items()},self.report_months())
+        self.history_snapshot=None
+        if not custom and self.active_history_offset()>1:
+            from comparacion_historica import historical_snapshot,apply_historical_kpis
+            from curva_anual import rows_with_history
+            offset=self.active_history_offset();scope={key:var.get() for key,var in self.filters.items()};a=self.start.get();b=self.end.get();months=self.report_months()
+            self.history_snapshot=historical_snapshot(self.db,self.results,a,b,self.grain.get(),scope,months,offset)
+            self.kpis=apply_historical_kpis(self.kpis,self.history_snapshot,offset);self.kpis['base_label']=self.historical_base_label()
+            self.results=list(rows_with_history(self.db,self.results,a,b,self.grain.get(),scope,months,offset))
         from modo_precio import apply_kpis,apply_series
         self.kpis=apply_kpis(self.kpis,self.price_mode,self.price_with_igv);self.results=apply_series(self.results,self.price_mode,self.price_with_igv)
         k=self.kpis
@@ -668,7 +719,8 @@ def visual_class(base):
             extra='' if self.excel_comercial else f' Tu ingreso por unidad (participación): {share_price}.'
             self.panel_note.set(self.custom_panel['note']+f' Venta por día: {fmt(k["venta_por_dia"])}; base: {fmt(k["base_venta_por_dia"])}. Venta por unidad: {price}.'+extra)
         if self.price_with_igv:self.panel_note.set(self.panel_note.get()+' · Precio promedio con IGV (simulado).')
-        self.legend_labels[0].configure(text='Respecto al periodo base: ' if custom else 'Respecto al año anterior: ')
+        self.legend_labels[0].configure(text='Respecto al periodo base: ' if custom else 'Respecto a '+self.historical_base_label()+': ')
+        self.legend_labels[-1].configure(text='Gris oscuro: actual / claro: base' if custom else '- Sin comparación')
         self.filter_sidebar.update_caption()
         self.refresh_rankings()
         self.refresh_curve(draw=False)
@@ -702,7 +754,7 @@ def visual_class(base):
         from filtros import chart_scopes
         filters={key:var.get() for key,var in self.filters.items()}
         self.chart_context={}
-        scopes=chart_scopes(filters,('tienda','linea','modelo','color','familia'))
+        scopes=chart_scopes(filters,('tienda','linea','modelo','color','talla'))
         if self.is_custom_comparison() and getattr(self,'custom_panel',None):
             from comparacion_panel import integrated_data
             from app import ROOT
@@ -718,6 +770,14 @@ def visual_class(base):
             reps,_=selected_reports(self.db,r['inicio'],r['fin'],self.grain.get(),self.report_months());ids.update(v['id'] for v in reps)
         from panel import ranking_rows
         comparison=self.kpis['base_comparable']
+        if getattr(self,'history_snapshot',None) is not None:
+            from comparacion_historica import historical_snapshot,merge_historical
+            self.rankings=apply_rankings(merge_historical(ranking_rows(self.db,ids,filters,False),self.history_snapshot,comparison),self.price_mode,self.price_with_igv)
+            for scope,keys in scopes:
+                hist=historical_snapshot(self.db,self.results,self.start.get(),self.end.get(),self.grain.get(),scope,self.report_months(),self.active_history_offset())
+                ctx=merge_historical(ranking_rows(self.db,ids,scope,False,only=keys),hist,comparison)
+                self.chart_context.update(apply_rankings(ctx,self.price_mode,self.price_with_igv))
+            self.update_ranking_table();return
         self.rankings=apply_rankings(ranking_rows(self.db,ids,filters,comparison),self.price_mode,self.price_with_igv)
         for scope,keys in scopes:
             self.chart_context.update(apply_rankings(ranking_rows(self.db,ids,scope,comparison,only=keys),self.price_mode,self.price_with_igv))
@@ -747,7 +807,11 @@ def visual_class(base):
             if self.is_custom_comparison():
                 from comparacion_panel import integrated_data
                 self.trend_results=integrated_data(self.db,ROOT,self.comparison_ranges(),scale,scope)['results']
-            else:self.trend_results=curve_rows(self.db,start,end,choice,scope,self.report_months(),annual_history=not self.excel_comercial)
+            else:
+                self.trend_results=curve_rows(self.db,start,end,choice,scope,self.report_months(),annual_history=not self.excel_comercial)
+                if self.active_history_offset()>1:
+                    from curva_anual import rows_with_history
+                    self.trend_results=list(rows_with_history(self.db,self.trend_results,start,end,scale,scope,self.report_months(),self.active_history_offset()))
             from modo_precio import apply_series
             self.trend_results=apply_series(self.trend_results,self.price_mode,self.price_with_igv)
             self.curve_caption='Automático · '+scale if choice=='Automático' else scale
@@ -827,7 +891,7 @@ def visual_class(base):
         from detalles import bind_bars
         from rendimiento import performance_color
         from grafico_scroll import FIELDS,BASE_FIELDS,SHORT,number
-        card=self.rank_scrollers['tienda'];c=card.canvas;c.delete('all')
+        card=self.rank_scrollers['tienda'];c=card.canvas;c._kb_axis='x';c.delete('all')
         field=FIELDS[self.chart_metrics['tienda']];base=BASE_FIELDS[field]
         variation=self.store_view.get().startswith('Variación');custom=self.is_custom_comparison()
         rows=self.chart_rows('tienda')
@@ -836,7 +900,7 @@ def visual_class(base):
             rows.sort(key=lambda r:(r['store_value'] is None,r['store_value']>=0 if r['store_value'] is not None else True,r['store_value'] if r.get('store_value') is not None and r['store_value']<0 else -(r.get('store_value') or 0),str(r['etiqueta'])))
         title='Tiendas · '+('Variación · ' if variation else '')+SHORT[self.chart_metrics['tienda']]
         if self.price_with_igv and field=='precio_medio':title+=' con IGV'
-        card.theme(self.active_palette,title+f' · {len(rows)}')
+        card.theme(self.active_palette,f'{len(rows)} '+('tienda' if len(rows)==1 else 'tiendas'))
         w=max(220,c.winfo_width());h=max(150,c.winfo_height())
         step=(w-12)/max(1,len(rows));content=w
         card.layout([str(r['etiqueta']) for r in rows],self.filters['tienda'].selected,step,content,h,self._last_chart_selection.get('tienda'))
@@ -857,9 +921,10 @@ def visual_class(base):
             self.chart_frame(c,'tienda',r,(x-step/2+3,3,x+step/2-3,h-3))
             value=r.get('store_value') if variation else r.get(field) if r.get('current_known',True) else None
             color=(self.active_palette['red'] if value<0 else self.active_palette['green'] if value>0 else MUTED) if variation and value is not None else performance_color(r,field)
+            if custom and not variation and color=='#888888':color='#707070'
             offset=min(16,step*.22)
             pairs=[(value,color,-offset if custom and not variation else 0)]
-            if custom and not variation:pairs.append((r.get(base) if r.get('base_known',True) else None,BASE,offset))
+            if custom and not variation:pairs.append((r.get(base) if r.get('base_known',True) else None,'#bcbcbc',offset))
             for val,pal,offset in pairs:
                 cx=x+offset
                 if val is None:
@@ -878,6 +943,7 @@ def visual_class(base):
         custom=getattr(self,'is_custom_comparison',lambda:False)()
         annual=any(r.get('historico_anual') for r in rows)
         prior_year=annual or self.kpis['base_anio_anterior']
+        base_name=self.historical_base_label() if not custom else 'Periodo base'
         from puntos import install_points,point_text
         from rendimiento import performance_color,performance,comparison_text
         legend_y=78 if w<700 else 48
@@ -885,9 +951,9 @@ def visual_class(base):
         units=self.chart_metrics['tendencia']=='Unidades';actual='unidades' if units else 'soles';base='base_unidades' if units else 'base_soles'
         price=self.chart_metrics['tendencia']=='Precio promedio (S/)'
         if price:actual='precio_medio';base='precio_base'
-        c.create_text(16,16,text='Evolución · periodo elegido y '+('año anterior' if prior_year else 'periodo base')+' · '+(('promedio con IGV S/ por unidad' if self.price_with_igv else 'promedio S/ por unidad') if price else ('unidades' if units else 'S/')),anchor='nw',width=max(210,w-145),fill=NAVY,font=('Segoe UI',11,'bold'))
+        c.create_text(16,16,text='Evolución · periodo elegido y '+base_name+' · '+(('promedio con IGV S/ por unidad' if self.price_with_igv else 'promedio S/ por unidad') if price else ('unidades' if units else 'S/')),anchor='nw',width=max(210,w-145),fill=NAVY,font=('Segoe UI',11,'bold'))
         c.create_line(18,legend_y,42,legend_y,fill=BLUE,width=3);c.create_text(48,legend_y,text='● Periodo elegido',anchor='w',fill=MUTED,font=('Segoe UI',9))
-        c.create_line(180,legend_y,204,legend_y,fill=BASE,width=2,dash=(4,3));c.create_text(210,legend_y,text='◆ Año anterior' if prior_year else '◆ Periodo base',anchor='w',fill=MUTED,font=('Segoe UI',9))
+        c.create_line(180,legend_y,204,legend_y,fill=BASE,width=2,dash=(4,3));c.create_text(210,legend_y,text='◆ '+base_name,anchor='w',fill=MUTED,font=('Segoe UI',9))
         if any(r.get('zero_status')=='provisional' for r in rows):
             c.create_text(16,legend_y+15,text='○ Sin registro verificado (provisional)',anchor='w',fill=MUTED,font=('Segoe UI',8))
         curves=([(base,BASE)] if (annual or self.kpis['base_comparable'] or custom) else [])+[(actual,BLUE)]
@@ -915,6 +981,7 @@ def visual_class(base):
                     c.create_oval(x-4,yy-4,x+4,yy+4,fill=colors['card'] if provisional else performance_color(comparison,metric),outline=MUTED if provisional else '',width=2 if provisional else 1)
                 previous=(x,yy,provisional)
                 detail=point_text(r,field,units,price,prior_year)
+                if field==base:detail=base_name+'\n'+detail.split('\n',1)[1]
                 if field==actual and not annual:detail+='\n'+comparison_text(performance(comparison,metric))
                 if (custom or annual) and field==base:detail=detail.rsplit('Cobertura:',1)[0]+'Cobertura: '+r.get('base_cobertura','Sin datos')
                 points.append({'x':x,'y':yy,'text':detail})
@@ -926,11 +993,12 @@ def visual_class(base):
         from detalles import bind_bars
         from rendimiento import performance_color
         from grafico_scroll import FIELDS,BASE_FIELDS,SHORT,number
-        card=self.rank_scrollers[key];c.delete('all')
+        card=self.rank_scrollers[key];c._kb_axis='y';c.delete('all')
         field=FIELDS[self.chart_metrics[key]];base=BASE_FIELDS[field];custom=self.is_custom_comparison()
-        caption=title+' · '+SHORT[self.chart_metrics[key]]
+        group={'linea':'l\u00edneas','modelo':'modelos','color':'colores','talla':'tallas'}.get(key,title)
+        caption=f'{len(rows)} {group} \u00b7 '+SHORT[self.chart_metrics[key]]
         if self.price_with_igv and field=='precio_medio':caption+=' con IGV'
-        card.theme(self.active_palette,caption+f' · {len(rows)}')
+        card.theme(self.active_palette,caption)
         w=max(c.winfo_width(),180);h=max(c.winfo_height(),1);step=max(36,card.value_font.metrics('linespace')+16) if not custom else 49
         card.layout([str(r['etiqueta']) for r in rows],self.filters[key].selected,step,len(rows)*step+12,w,self._last_chart_selection.get(key))
         targets=[];bind_bars(c,targets,metric=field,show_growth=True,on_select=lambda label:self.chart_filter(key,label),excel_comercial=self.excel_comercial)
@@ -951,8 +1019,10 @@ def visual_class(base):
                 while text and card.label_font.measure(text+'…')>left-18:text=text[:-1]
                 text+='…'
             c.create_text(10,mid,text=text,anchor='w',fill=INK,font=card.label_font)
-            pairs=[(r.get(field) if r.get('current_known',True) else None,performance_color(r,field),-8 if custom else 0)]
-            if custom:pairs.append((r.get(base) if r.get('base_known',True) else None,BASE,9))
+            color=performance_color(r,field)
+            if custom and color=='#888888':color='#707070'
+            pairs=[(r.get(field) if r.get('current_known',True) else None,color,-8 if custom else 0)]
+            if custom:pairs.append((r.get(base) if r.get('base_known',True) else None,'#bcbcbc',9))
             for v,color,dy in pairs:
                 yy=mid+dy
                 if v is not None:c.create_rectangle(pos(0),yy-(5 if custom else 7),pos(v),yy+(5 if custom else 7),fill=color,outline='')
@@ -1169,9 +1239,10 @@ def visual_class(base):
         if not scheduled and not custom and not self.excel_comercial:
             from curva_anual import independent_history,historical_downloads
             from escala_visual import resolve_grain
-            if independent_history(a,b,today) and date.fromisoformat(a).year==today.year and date.fromisoformat(b)>=today:
+            offset=self.active_history_offset();historic_request=offset>1
+            if historic_request or (independent_history(a,b,today) and date.fromisoformat(a).year==today.year and date.fromisoformat(b)>=today):
                 detail='Solo días' if resolve_grain(a,b,self.curve_grain.get()) in ('Día','Semana') else mode
-                hist_days,hist_months,hist_unavailable=historical_downloads(self.db,a,b,self.report_months(),detail,today)
+                hist_days,hist_months,hist_unavailable=historical_downloads(self.db,a,b,self.report_months(),detail,today,years=offset)
                 historic=bool(hist_days or hist_months)
                 missing=sorted(set(missing)|set(hist_days))
                 monthly=hist_months+monthly
@@ -1201,6 +1272,10 @@ def visual_class(base):
         self.update_summary={'esperados':set(missing),'validados':set(),'cambios':set(),'desde':plan['desde'],'hasta':plan['hasta'],'guardados':len(plan['guardados']-set(missing)),'sin_datos':set(plan['sin_datos'])-set(missing)}
         self.update_summary.update(meses_esperados={(r['inicio'],r['fin']) for r in monthly},meses_validados=set(),meses_cambios=set())
         if custom:self.update_summary['comparacion']=chosen_ranges
+        elif historic and self.active_history_offset()>1:
+            from curva_anual import prior_bounds
+            bounds=prior_bounds(a,b,self.active_history_offset())
+            if bounds:self.update_summary['comparacion']=dict(inicio=a,fin=b,base_inicio=bounds[0],base_fin=bounds[1])
         self.update_summary['errores']=set();self.refresh_progress()
         from estados import set_state,stop_states
         stop_states(self.db)
@@ -1348,9 +1423,9 @@ def visual_class(base):
         from exportar_pareto import export_pareto
         export_pareto(self)
 
-    def export_interactive(self,layout="escritorio"):
+    def export_interactive(self,layout="adaptable"):
         from tkinter import filedialog
-        label='Móvil' if layout=='movil' else 'Escritorio'
+        label={'movil':'Móvil','escritorio':'Escritorio','adaptable':'Adaptable'}[layout]
         brand=self.module.nombre
         if self.is_custom_comparison():
             from reporte_comparacion import write_comparison
@@ -1367,10 +1442,23 @@ def visual_class(base):
         try:
             from escala_visual import curve_rows,resolve_grain
             start=self.start.get().strip();end=self.end.get().strip();scope={k:v.get() for k,v in self.filters.items()}
-            data=report_data(self.db,start,end,self.grain.get(),scope,self.report_months())
-            data['filas']=curve_rows(self.db,start,end,self.curve_grain.get(),scope,self.report_months())
+            from filtros import filter_values
+            active_scope={k:v for k,v in scope.items() if filter_values(v)}
+            selected_months=self.report_months()
+            complete=True
+            if active_scope or selected_months:
+                complete=messagebox.askyesnocancel('Alcance del HTML','¿Incluir todos los productos, tiendas y meses del intervalo elegido (y sus referencias históricas)?\n\nSí: permite quitar los filtros y explorar todo el intervalo en el HTML.\nNo: incluye únicamente la selección actual, útil si vas a compartir información limitada.\nCancelar: no exporta.',parent=self.root)
+                if complete is None:return
+            export_scope={} if complete else scope
+            export_months=None if complete else selected_months
+            data=report_data(self.db,start,end,self.grain.get(),export_scope,export_months,history_years=5)
+            data['base_offset']=self.active_history_offset()
+            if complete:
+                data['filtros_iniciales']=active_scope
+                data['meses_iniciales']=sorted(f'{y}-{m:02d}' for y,m in selected_months) if selected_months else []
+            data['filas']=curve_rows(self.db,start,end,self.curve_grain.get(),export_scope,export_months)
             if data.get('historico_anual'):
-                data['curva']=curve_rows(self.db,start,end,self.curve_grain.get(),scope,self.report_months(),annual_history=True)
+                data['curva']=curve_rows(self.db,start,end,self.curve_grain.get(),export_scope,export_months,annual_history=True)
             from modo_precio import apply_kpis
             data['modo_precio']=self.price_mode;data['precio_con_igv']=self.price_with_igv
             data['kpis']=apply_kpis(data['kpis'],self.price_mode)
@@ -1390,5 +1478,5 @@ def visual_class(base):
         if not target:return
         try:write_report(target,data,layout=layout)
         except (OSError,ValueError) as error:messagebox.showerror('No se pudo guardar',str(error),parent=self.root);return
-        messagebox.showinfo('Reporte interactivo listo','Documento guardado. Ábrelo con doble clic en tu navegador. Funciona sin internet y puedes compartir el archivo HTML.\n\nEs una copia del periodo y filtros elegidos; para ver ventas nuevas, vuelve a exportarlo.',parent=self.root)
+        messagebox.showinfo('Reporte interactivo listo','Documento guardado. Ábrelo con doble clic en tu navegador. Funciona sin internet y puedes compartir el archivo HTML.\n\nEs una copia del alcance elegido y sus referencias históricas. Si compartes el HTML, compartes todos los datos incluidos, no solo los que se ven con los filtros activos. Para ver ventas nuevas, vuelve a exportarlo.',parent=self.root)
  return VisualApp

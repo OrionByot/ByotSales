@@ -25,7 +25,7 @@ $offline=Join-Path $Artifacts 'ByotSales-Setup-x64-Offline.exe'
 foreach($name in 'ByotSales.exe','ByotSales-Uninstall.exe','ByotSales-Setup-x64.exe','ByotSales-Setup-x64-Offline.exe'){
   $info=(Get-Item -LiteralPath (Join-Path $Artifacts $name)).VersionInfo
   Assert ($info.ProductName -eq 'ByotSales') "Invalid product name: $name"
-  Assert ($info.FileVersion -eq '2.10.1.0') "Invalid file version: $name"
+  Assert ($info.FileVersion -eq '2.11.0.0') "Invalid file version: $name"
 }
 Assert ((Install $thin $first) -eq 0) 'Fresh thin installation failed'
 CheckShortcuts $first

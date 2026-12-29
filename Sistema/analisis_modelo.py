@@ -79,8 +79,9 @@ class ModelWindow:
         if not hasattr(owner,'model_windows'):owner.model_windows=[]
         owner.model_windows.append(self)
         self.win.bind('<Destroy>',lambda event:owner.model_windows.remove(self) if event.widget is self.win and self in owner.model_windows else None)
-        self.win.title('Análisis de modelo · tiendas, colores y tallas');self.win.transient(owner.root)
-        self.win.geometry(f'{min(1200,owner.root.winfo_screenwidth()-70)}x{min(830,owner.root.winfo_screenheight()-100)}')
+        self.win.title('Análisis de modelo · tiendas, colores y tallas');self.win.resizable(True,True)
+        from ventana_area import fit_window
+        fit_window(self.win,owner.root,1200,830)
         self.start=tk.StringVar(value=owner.start.get());self.end=tk.StringVar(value=owner.end.get());self.initial_dates=(self.start.get(),self.end.get());self.months=owner.report_months()
         self.grain=tk.StringVar(value='Automático');self.metric=tk.StringVar(value='Unidades');self.filters={};self.filter_boxes={};self._changed_filter=None;self._last_rank_selection={}
         self._rank_layout={};self._rank_reveal_height={};self._rank_animation={};self._rank_goal={};self._rank_dragging=set();self._reset_rank_scroll=False

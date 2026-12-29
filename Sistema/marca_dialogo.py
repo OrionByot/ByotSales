@@ -2,8 +2,23 @@ import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
 from modulos_rtmoda import create
 def dialog(root,old=None,welcome=False):
- w=tk.Toplevel(root);w.title('Configurar marca o módulo');w.geometry('650x715');w.resizable(False,False);w.grab_set();result=[]
- body=ttk.Frame(w,padding=24);body.pack(fill='both',expand=True)
+ w=tk.Toplevel(root);w.title('Configurar marca o módulo');w.withdraw();w.resizable(True,True);result=[]
+ if root.winfo_viewable():w.transient(root)
+ from ventana_area import fit_window
+ footer=ttk.Frame(w,padding=(24,8,24,16));footer.pack(side='bottom',fill='x')
+ viewport=ttk.Frame(w);viewport.pack(fill='both',expand=True)
+ viewport.rowconfigure(0,weight=1);viewport.columnconfigure(0,weight=1)
+ canvas=tk.Canvas(viewport,highlightthickness=0,background=ttk.Style(w).lookup('TFrame','background'));canvas.grid(row=0,column=0,sticky='nsew')
+ scroll=ttk.Scrollbar(viewport,orient='vertical',command=canvas.yview);scroll.grid(row=0,column=1,sticky='ns')
+ canvas.configure(yscrollcommand=scroll.set)
+ body=ttk.Frame(canvas,padding=24);body_id=canvas.create_window(0,0,window=body,anchor='nw')
+ def resize_body(event=None):
+  canvas.configure(scrollregion=canvas.bbox('all'))
+ def resize_canvas(event):
+  canvas.itemconfigure(body_id,width=event.width);resize_body()
+ def wheel(event):
+  if canvas.yview()!=(0.0,1.0):canvas.yview_scroll(-int(event.delta/120),'units');return 'break'
+ body.bind('<Configure>',resize_body);canvas.bind('<Configure>',resize_canvas);w.bind('<MouseWheel>',wheel,add='+')
  ttk.Label(body,text='Crea tu primera marca' if welcome else ('Editar marca o módulo' if old else 'Añadir marca o módulo'),font=('Segoe UI',18,'bold')).pack(anchor='w')
  ttk.Label(body,text='Cada marca tiene sus ventas, archivos y cuenta independientes.',wraplength=535).pack(anchor='w',pady=(5,12))
  name=tk.StringVar(value=old.nombre if old else '')
@@ -79,7 +94,7 @@ def dialog(root,old=None,welcome=False):
   if not compatible and mode.get()=='automatico':mode.set('manual')
   active=compatible and mode.get()=='automatico'
   if active:
-   credentials.pack(fill='x',before=actions,pady=(0,8))
+   credentials.pack(fill='x',pady=(0,8))
    description.set('Descarga con un clic. La carga manual seguirá disponible.')
   else:
    credentials.pack_forget()
@@ -96,8 +111,10 @@ def dialog(root,old=None,welcome=False):
    result.append(create(name.get(),source.get(),logo.get(),pct.get(),old,automatic=automatic,credential=credential,hora=hour.get().strip() if automatic and schedule.get() else '',proveedor_codigo=supplier_code.get() if automatic else '',catalog_backup=catalog[0]))
    password.set('');w.destroy()
   except (OSError,ValueError,RuntimeError,tk.TclError) as err:messagebox.showerror('Marca',str(err),parent=w)
- actions=ttk.Frame(body);actions.pack(fill='x',side='bottom',pady=(4,0))
+ actions=footer
  ttk.Button(actions,text='Guardar' if old else 'Crear marca',command=accept).pack(side='right')
  ttk.Button(actions,text='Cancelar',command=w.destroy).pack(side='right',padx=8)
  for v in (mode,source,schedule):v.trace_add('write',sync)
- sync();entry.focus_set();root.wait_window(w);return result[0] if result else None
+ sync();w.update_idletasks()
+ fit_window(w,root,max(650,body.winfo_reqwidth()+28),body.winfo_reqheight()+footer.winfo_reqheight()+16,(540,350))
+ w.deiconify();w.grab_set();entry.focus_set();root.wait_window(w);return result[0] if result else None

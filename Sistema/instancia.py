@@ -1,6 +1,7 @@
 """Una instancia de ByotSales por sesión de Windows, incluso entre carpetas."""
 import ctypes
 import sys
+import os
 from modulos_rtmoda import seleccionado
 from ctypes import wintypes
 
@@ -10,7 +11,7 @@ class SingleInstance:
         self.kernel.CreateMutexW.argtypes=[ctypes.c_void_p,wintypes.BOOL,wintypes.LPCWSTR]
         self.kernel.CreateMutexW.restype=wintypes.HANDLE
         self.kernel.CloseHandle.argtypes=[wintypes.HANDLE]
-        self.handle=self.kernel.CreateMutexW(None,False,r'Local\RTModa.V2.Unica')
+        self.handle=self.kernel.CreateMutexW(None,False,r'Local\ByotSales.Piloto.Unica' if os.environ.get('BYOTSALES_PILOT')=='1' else r'Local\RTModa.V2.Unica')
         error=ctypes.get_last_error()
         if not self.handle:raise ctypes.WinError(error)
         self.acquired=error!=183
@@ -30,7 +31,7 @@ def activate_existing():
     def visit(hwnd,_):
         title=ctypes.create_unicode_buffer(512)
         user.GetWindowTextW(hwnd,title,512)
-        if user.IsWindowVisible(hwnd) and title.value.startswith('ByotSales - '):
+        if user.IsWindowVisible(hwnd) and title.value.startswith('ByotSales Piloto - ' if os.environ.get('BYOTSALES_PILOT')=='1' else 'ByotSales - '):
             if user.IsIconic(hwnd):user.ShowWindow(hwnd,9)
             user.SetForegroundWindow(hwnd)
             return False

@@ -8,6 +8,13 @@ MODES=('Palabra/frase','Prefijo de palabra','Descripción exacta')
 
 def norm(text):return ' '.join(''.join(c for c in unicodedata.normalize('NFKD',str(text or '')) if not unicodedata.combining(c)).upper().split())
 
+def pending_polo(field,value):
+    return field=='categoria' and norm(value) in ('POLO','POLOS')
+
+def missing_field(field,value):
+    return not norm(value) or norm(value)=='SIN CLASIFICAR' or pending_polo(field,value) or (field=='categoria' and norm(value)=='TIPO DE PANTALON PENDIENTE')
+
+
 def validate_rule(rule):
     if rule.get('campo') not in FIELDS:raise ValueError('Elige categoría, modelo, talla o color.')
     if rule.get('modo','Palabra/frase') not in MODES:raise ValueError('Tipo de coincidencia no válido.')
@@ -78,16 +85,22 @@ class Classifier:
             identified=official_model(sku,values[1])
             if identified!=values[1]:
                 values[1]=identified;sources['modelo']='Maestro de productos por SKU'
-        missing=[f for f,v in zip(FIELDS,values) if not v or v=='Sin clasificar' or (f=='categoria' and v=='TIPO DE PANTALÓN PENDIENTE')]
+        missing=[f for f,v in zip(FIELDS,values) if missing_field(f,v)]
         verified=not missing and not conflicts and all(sources[f]!='Inferencia' for f in FIELDS)
         revision='Catálogo revisado' if verified else 'Conflicto de reglas' if conflicts else 'Sin clasificar: '+', '.join(missing) if missing else 'Reglas aplicadas; revisar inferencias' if any(v.startswith('Regla:') for v in sources.values()) else 'Revisar clasificación'
         self.details[key]=(json.dumps(sources,ensure_ascii=False),revision);self.cache[key]=tuple(values)+(revision,);return self.cache[key]
     def persist(self,db):
         db.executemany('INSERT OR REPLACE INTO clasificacion_origen VALUES(?,?,?,?)',[(sku,desc,source,review) for (sku,desc),(source,review) in self.details.items()])
 
-def reclassify(db):
+def reclassify(db,skus=None):
     engine=Classifier(db);changed=0
-    for r in db.execute('SELECT DISTINCT sku,descripcion FROM ventas').fetchall():
+    if skus is None:rows=db.execute('SELECT DISTINCT sku,descripcion FROM ventas').fetchall()
+    else:
+        keys=sorted(set(skus));rows=[]
+        for start in range(0,len(keys),500):
+            batch=keys[start:start+500]
+            rows.extend(db.execute('SELECT DISTINCT sku,descripcion FROM ventas WHERE sku IN ('+','.join('?' for _ in batch)+')',batch).fetchall())
+    for r in rows:
         values=engine.resolve(r['sku'],r['descripcion']);old=db.execute('SELECT categoria,modelo,talla,color,revision FROM ventas WHERE sku=? AND descripcion=? LIMIT 1',(r['sku'],r['descripcion'])).fetchone()
         if tuple(old)!=values:db.execute('UPDATE ventas SET categoria=?,modelo=?,talla=?,color=?,revision=? WHERE sku=? AND descripcion=?',(*values,r['sku'],r['descripcion']));changed+=1
     engine.persist(db);return changed
@@ -107,7 +120,7 @@ def save_overrides(db,rows):
     with db:
         snapshot(db,'Corrección de productos')
         db.executemany('INSERT OR REPLACE INTO catalogo(sku,categoria,modelo,talla,color) VALUES(?,?,?,?,?)',clean)
-        return reclassify(db)
+        return reclassify(db,skus=[r[0] for r in clean])
 
 def save_rule(db,raw):
     import uuid

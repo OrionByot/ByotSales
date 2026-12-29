@@ -1,9 +1,9 @@
 """Documento HTML autónomo: copia del periodo filtrado, sin conexiones externas."""
-import json
+import json, gzip, base64
 from pathlib import Path
 from datetime import datetime,timezone,timedelta
 
-def report_data(db,start,end,grain,filters=None,months=None):
+def report_data(db,start,end,grain,filters=None,months=None,history_years=0):
     filters={k:list(v) if isinstance(v,(tuple,set)) else v for k,v in (filters or {}).items()}
     from app import aggregate,selected_reports,iso
     from calidad import sales_kpis
@@ -22,31 +22,40 @@ def report_data(db,start,end,grain,filters=None,months=None):
         item={k:r[k] for k in ('id','inicio','fin','base_inicio','base_fin','conciliado','resumen_mensual')}
         complete,same,_=daily_reconciliation(db,r) if r['resumen_mensual'] else (False,False,[])
         item.update(detalle_completo=complete,detalle_coincide=same);sources.append(item)
-    columns=['report_id','sku','tienda','linea','temporada','familia','modelo','color','talla','categoria','unidades','base_unidades','centimos','base_centimos','pendiente','sku_padre']
+    columns=['report_id','sku','tienda','linea','temporada','familia','modelo','color','talla','categoria','unidades','base_unidades','centimos','base_centimos','pendiente','sku_padre','descripcion']
     where='v.report_id IN ('+','.join('?' for _ in reports)+')' if reports else '0';args=[r['id'] for r in reports]
     from filtros import sql_filters
     where+=sql_filters(filters,args)
-    records=[list(r) for r in db.execute('''SELECT v.report_id,v.sku,v.tienda,COALESCE(p.linea,''),COALESCE(p.temporada,''),COALESCE(NULLIF(p.estilo,''),NULLIF(v.modelo,''),'Sin clasificar'),v.modelo,v.color,v.talla,v.categoria,v.unidades,v.base_unidades,v.centimos,v.base_centimos,CASE WHEN v.revision!='Catálogo revisado' THEN 1 ELSE 0 END,COALESCE(p.sku_padre,'') FROM ventas v LEFT JOIN productos p ON p.sku=v.sku WHERE '''+where,args)]
+    records=[list(r) for r in db.execute('''SELECT v.report_id,v.sku,v.tienda,CASE WHEN UPPER(TRIM(COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha'))) IN ('POLO','POLOS') THEN 'Sin clasificar' ELSE COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha') END,COALESCE(p.temporada,''),COALESCE(NULLIF(p.estilo,''),NULLIF(v.modelo,''),'Sin clasificar'),v.modelo,v.color,v.talla,v.categoria,v.unidades,v.base_unidades,v.centimos,v.base_centimos,CASE WHEN v.revision!='Catálogo revisado' THEN 1 ELSE 0 END,COALESCE(p.sku_padre,''),COALESCE(v.descripcion,'') FROM ventas v LEFT JOIN productos p ON p.sku=v.sku WHERE '''+where,args)]
     history=None
     from curva_anual import independent_history,prior_bounds,candidates
+    histories={}
     if independent_history(start,end):
         previous=prior_bounds(start,end)
         history=candidates(db,*previous) if previous else []
-        ids=sorted({r['id'] for r in history if r['source'] in ('actual','base') and r['id']}- {r['id'] for r in reports})
+    for offset in range(2,min(5,history_years)+1):
+        previous=prior_bounds(start,end,offset);histories[str(offset)]=candidates(db,*previous) if previous else []
+    if history or histories:
+        pools=[history or [],*histories.values()]
+        ids=sorted({r['id'] for pool in pools for r in pool if r['source'] in ('actual','base') and r['id']}- {r['id'] for r in reports})
         if ids:
             extra='v.report_id IN ('+','.join('?' for _ in ids)+')'
             extra_args=list(ids);extra+=sql_filters(filters,extra_args)
-            records.extend(list(r) for r in db.execute('''SELECT v.report_id,v.sku,v.tienda,COALESCE(p.linea,''),COALESCE(p.temporada,''),COALESCE(NULLIF(p.estilo,''),NULLIF(v.modelo,''),'Sin clasificar'),v.modelo,v.color,v.talla,v.categoria,v.unidades,v.base_unidades,v.centimos,v.base_centimos,CASE WHEN v.revision!='Catálogo revisado' THEN 1 ELSE 0 END,COALESCE(p.sku_padre,'') FROM ventas v LEFT JOIN productos p ON p.sku=v.sku WHERE '''+extra,extra_args))
+            records.extend(list(r) for r in db.execute('''SELECT v.report_id,v.sku,v.tienda,CASE WHEN UPPER(TRIM(COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha'))) IN ('POLO','POLOS') THEN 'Sin clasificar' ELSE COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha') END,COALESCE(p.temporada,''),COALESCE(NULLIF(p.estilo,''),NULLIF(v.modelo,''),'Sin clasificar'),v.modelo,v.color,v.talla,v.categoria,v.unidades,v.base_unidades,v.centimos,v.base_centimos,CASE WHEN v.revision!='Catálogo revisado' THEN 1 ELSE 0 END,COALESCE(p.sku_padre,''),COALESCE(v.descripcion,'') FROM ventas v LEFT JOIN productos p ON p.sku=v.sku WHERE '''+extra,extra_args))
     from dias_cero import verified_zero_days,paired_zero_dates
     from datetime import date
     unavailable=[{'inicio':row[0],'fin':row[1]} for row in db.execute('SELECT inicio,fin FROM reports WHERE activo=1 AND inicio<=? AND fin>=? AND (inicio<? OR fin>?)',(end,start,start,end))]
-    return {'intervalos_sin_desglose':unavailable,'dias_cero_base':paired_zero_dates(db,start,end,months),'dias_cero_verificados':sorted(d.isoformat() for d in verified_zero_days(db,start,end,months)),'fecha_corte':date.today().isoformat(),'historico_anual':history,'version':'2.2','grain_summary':grain,'desde':start,'hasta':end,'escala':grain,'filtros':filters or {},'meses':sorted(f'{y}-{m:02d}' for y,m in months) if months else [],'generado':datetime.now(timezone(timedelta(hours=-5))).strftime('%d/%m/%Y %H:%M (Lima)'),'filas':rows,'kpis':kpis,'rankings':ranks,'reportes':sources,'columnas':columns,'movimientos':records}
+    return {'intervalos_sin_desglose':unavailable,'dias_cero_base':paired_zero_dates(db,start,end,months),'dias_cero_verificados':sorted(d.isoformat() for d in verified_zero_days(db,start,end,months)),'fecha_corte':date.today().isoformat(),'historico_anual':history,'historico_multianual':histories,'version':'2.2','grain_summary':grain,'desde':start,'hasta':end,'escala':grain,'filtros':filters or {},'meses':sorted(f'{y}-{m:02d}' for y,m in months) if months else [],'generado':datetime.now(timezone(timedelta(hours=-5))).strftime('%d/%m/%Y %H:%M (Lima)'),'filas':rows,'kpis':kpis,'rankings':ranks,'reportes':sources,'columnas':columns,'movimientos':records}
 
 def write_report(path,data,layout='escritorio'):
     data=dict(data,layout=layout)
-    if layout not in ('escritorio','movil'):raise ValueError('Formato desconocido')
+    if layout not in ('escritorio','movil','adaptable'):raise ValueError('Formato desconocido')
     payload=json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(',',':')).replace('&','\\u0026').replace('<','\\u003c').replace('>','\\u003e').replace('\u2028','\\u2028').replace('\u2029','\\u2029')
+    compressed=base64.b64encode(gzip.compress(payload.encode('utf-8'),compresslevel=9,mtime=0)).decode('ascii')
+    encoding='gzip-base64' if len(compressed)<len(payload.encode('utf-8')) else 'json'
+    if encoding=='gzip-base64':payload=compressed
     template=Path(__file__).with_name('plantilla_reporte.html').read_text(encoding='utf-8')
+    decoder=Path(__file__).with_name('report_unpack.js').read_text(encoding='utf-8')
     engine=Path(__file__).with_name('reporte_motor.js').read_text(encoding='utf-8')
     layout_css=Path(__file__).with_name('reporte_layout.css').read_text(encoding='utf-8')
-    Path(path).write_text(template.replace('/*RTMODA_LAYOUT*/',layout_css).replace('/*RTMODA_ENGINE*/',engine).replace('/*RTMODA_DATA*/',payload),encoding='utf-8')
+    Path(path).write_text(template.replace('/*RTMODA_LAYOUT*/',layout_css).replace('/*RTMODA_ENGINE*/',engine).replace('/*RTMODA_UNPACK*/',decoder).replace('/*RTMODA_ENCODING*/',encoding).replace('/*RTMODA_DATA*/',payload),encoding='utf-8')

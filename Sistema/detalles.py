@@ -99,23 +99,23 @@ def bind_hover(widget,get_text,get_comparison=None):
             try:root.after_cancel(job)
             except tk.TclError:pass
         root._rt_tip_job=None
-        root._rt_tip_owner=None
+        root._rt_tip_owner=None;root._rt_tip_mode=None
         tip=getattr(root,'_rt_value_tip',None)
         if tip is not None:
             try:tip.destroy()
             except tk.TclError:pass
         root._rt_value_tip=None
-    def show():
+    def show(value_getter=None,comparison_getter=None,position_getter=None):
         if getattr(root,'_rt_tip_owner',None) is not widget or not widget.winfo_exists():return
         root._rt_tip_job=None
-        value=widget._rt_hover_getter()
+        value=(value_getter or widget._rt_hover_getter)()
         if not value:return
         tip=tk.Toplevel(widget);tip.overrideredirect(True);tip.attributes('-topmost',True);root._rt_value_tip=tip
         palette=getattr(root,'_rt_palette',None)
         if palette is None:
             from temas import palette_for
             palette=palette_for('Claro')
-        getter=widget._rt_hover_comparison_getter
+        getter=comparison_getter or widget._rt_hover_comparison_getter
         comparison=getter() if getter is not None else None
         frame=tk.Frame(tip,background=palette['card'],relief='solid',borderwidth=1);frame.pack()
         if isinstance(value,RankTip):_render_rank_table(frame,value,palette)
@@ -127,20 +127,41 @@ def bind_hover(widget,get_text,get_comparison=None):
             badge.pack(side='right',anchor='n',padx=(0,14),pady=12)
         if not isinstance(value,RankTip):
             label=tk.Label(frame,text=value,wraplength=min(440,max(240,widget.winfo_screenwidth()-220)) if comparison is not None else min(540,max(280,widget.winfo_screenwidth()-70)),padx=14,pady=12,font=('Segoe UI',12),justify='left',background=palette['card'],foreground=palette['ink']);label.pack(side='left')
-        tip.update_idletasks();px=widget.winfo_pointerx();py=widget.winfo_pointery();x=px+15 if px+tip.winfo_width()+25<widget.winfo_screenwidth() else px-tip.winfo_width()-15;y=py+18 if py+tip.winfo_height()+28<widget.winfo_screenheight() else py-tip.winfo_height()-15;tip.geometry(f'+{max(0,x)}+{max(0,y)}')
+        tip.update_idletasks();px,py=position_getter() if position_getter else (widget.winfo_pointerx(),widget.winfo_pointery());x=px+15 if px+tip.winfo_width()+25<widget.winfo_screenwidth() else px-tip.winfo_width()-15;y=py+18 if py+tip.winfo_height()+28<widget.winfo_screenheight() else py-tip.winfo_height()-15;tip.geometry(f'+{max(0,x)}+{max(0,y)}')
     def schedule(*_):
-        hide();root._rt_tip_owner=widget;root._rt_tip_job=root.after(500,show)
+        hide();root._rt_tip_owner=widget;root._rt_tip_mode='mouse';root._rt_tip_job=root.after(500,show)
+    def keyboard_tip(value_getter,comparison_getter,position_getter):
+        hide();root._rt_tip_owner=widget;root._rt_tip_mode='keyboard'
+        root._rt_tip_job=root.after(280,lambda:show(value_getter,comparison_getter,position_getter))
+    def hide_keyboard():
+        if getattr(root,'_rt_tip_owner',None) is widget and getattr(root,'_rt_tip_mode',None)=='keyboard':hide()
+    widget._rt_keyboard_tip=keyboard_tip;widget._rt_hide_keyboard_tip=hide_keyboard
+    def focus_tip(event):
+        if event.widget is widget and not isinstance(widget,tk.Canvas):
+            keyboard_tip(widget._rt_hover_getter,widget._rt_hover_comparison_getter,
+                         lambda:(widget.winfo_rootx()+widget.winfo_width()//2,widget.winfo_rooty()+widget.winfo_height()//2))
+    widget.bind('<FocusIn>',focus_tip,add='+');widget.bind('<FocusOut>',lambda e:hide_keyboard(),add='+')
     def on_leave(*_):
         if getattr(root,'_rt_tip_owner',None) is widget:hide()
     widget.bind('<Enter>',schedule,add='+');widget.bind('<Motion>',schedule,add='+')
     widget.bind('<Leave>',on_leave,add='+');widget.bind('<Button-1>',on_leave,add='+')
     widget.bind('<Destroy>',on_leave,add='+')
 
-def bind_card(widget,get_details):
+def bind_card(widget,get_details,keyboard=True):
     def open_detail(_):
         title,text=get_details();show_detail(title,text,parent=widget.winfo_toplevel())
     bind_hover(widget,lambda:get_details()[1]+'\n\nToca para consultar el detalle.');widget.bind('<Button-1>',open_detail,add='+');widget.configure(cursor='hand2')
-    for child in widget.winfo_children():bind_card(child,get_details)
+    if keyboard:
+        widget._byot_summary_keyboard=True;widget.configure(takefocus=True)
+        def paint(event):
+            if 'highlightbackground' in widget.keys():widget.configure(highlightbackground='#65baff',highlightcolor='#65baff')
+        def clear(event):
+            if 'highlightbackground' in widget.keys():
+                from temas import palette_for
+                pal=getattr(widget._root(),'_rt_palette',None) or palette_for('Claro');widget.configure(highlightbackground=pal['line'],highlightcolor=pal['line'])
+        widget.bind('<FocusIn>',paint,add='+');widget.bind('<FocusOut>',clear,add='+')
+        widget.bind('<Return>',lambda e:(open_detail(e),'break')[-1])
+    for child in widget.winfo_children():bind_card(child,get_details,False)
 
 FILTER_GOLD='#d7a51d'
 
@@ -169,6 +190,21 @@ def bind_bars(canvas,targets,metric='total',show_performance=False,show_growth=F
         row=hit(event)
         if row and on_select:on_select(str(row['etiqueta']))
         elif row:show_detail('Detalle · '+str(row['etiqueta']),rank_details(row,comparison(row),excel_comercial=excel_comercial),parent=canvas.winfo_toplevel(),comparison=comparison(row))
+    def choose_rank(row):
+        if on_select:on_select(str(row['etiqueta']))
+        else:show_detail('Detalle - '+str(row['etiqueta']),rank_details(row,comparison(row),excel_comercial=excel_comercial),parent=canvas.winfo_toplevel(),comparison=comparison(row))
+    from keyboard_nav import bind_rank_keyboard
+    def show_keyboard_rank(row,bounds):
+        def value():
+            note=note_for(row) if note_for is not None else ''
+            return rank_table(row,excel_comercial=excel_comercial,note=(note+' | ' if note else '')+('Enter: filtrar o quitar selecci\u00f3n.' if on_select else 'Enter: consultar detalle.'))
+        def position():
+            a,b,c,d=bounds
+            x=(a+c)/2-canvas.canvasx(0);y=(b+d)/2-canvas.canvasy(0)
+            return (canvas.winfo_rootx()+int(max(0,min(canvas.winfo_width()-1,x))),
+                    canvas.winfo_rooty()+int(max(0,min(canvas.winfo_height()-1,y))))
+        canvas._rt_keyboard_tip(value,lambda:comparison(row),position)
+    bind_rank_keyboard(canvas,targets,choose_rank,show_keyboard_rank,canvas._rt_hide_keyboard_tip)
     canvas._rank_click_handler=handle
     if not getattr(canvas,'_rank_click_bound',False):
         canvas._rank_click_bound=True

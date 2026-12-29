@@ -5,7 +5,7 @@ def filter_values(value):
     return sorted({str(v) for v in values if v is not None and str(v) not in ('','Todas')})
 
 DIMENSION_EXPRESSIONS={
-    'linea':"COALESCE(NULLIF(p.linea,''),'Sin ficha')",
+    'linea':"CASE WHEN UPPER(TRIM(COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha'))) IN ('POLO','POLOS') THEN 'Sin clasificar' ELSE COALESCE(NULLIF(NULLIF(TRIM(v.categoria),''),'Sin clasificar'),NULLIF(TRIM(p.linea),''),'Sin ficha') END",
     'modelo':"COALESCE(NULLIF(v.modelo,''),'Sin clasificar')",
     'color':"COALESCE(NULLIF(v.color,''),'Sin clasificar')",
     'talla':"COALESCE(NULLIF(v.talla,''),'Sin clasificar')",
@@ -14,16 +14,14 @@ DIMENSION_EXPRESSIONS={
 def dimension_expr(col):
     return DIMENSION_EXPRESSIONS.get(col,('p.' if col in ('temporada','sku_padre') else 'v.')+col)
 
-# A chart shows alternatives using only filters above it in the drill-down.
-# Independent sidebar dimensions (e.g. temporada) remain global.
+# A chart shows alternatives within its own dimension, respecting every other filter.
 CHART_LEVEL={'tienda':0,'linea':1,'modelo':2,'familia':3,'color':4,'talla':4}
 
 def chart_scopes(filters,keys):
     active={k:v for k,v in filters.items() if filter_values(v)}
     scopes={}
     for key in keys:
-        level=CHART_LEVEL[key]
-        scope={k:v for k,v in active.items() if CHART_LEVEL.get(k,-1)<level}
+        scope={k:v for k,v in active.items() if k!=key}
         if scope!=active:
             signature=tuple(sorted(scope))
             scopes.setdefault(signature,(scope,set()))[1].add(key)

@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 def write_comparison(path,panel,filters,layout='escritorio',brand='ByotSales',palette=None,source_excel=False):
+    if layout not in ('escritorio','movil','adaptable'):raise ValueError('Formato desconocido')
     data={'ranges':panel['data']['ranges'],'kpis':panel['kpis'],'rows':panel['results'],'ranks':panel['rankings'],'note':panel['note'],'filters':filters,'layout':layout,'brand':brand,'source_excel':source_excel,'palette':palette or {}}
     if data['kpis'].get('precio_con_igv'):
         data['note']+=' Precio promedio con IGV simulado; ventas y participación sin cambios.'

@@ -79,7 +79,9 @@ class PeriodComparison:
     def __init__(self,owner):
         from modo_precio import MODES
         self.price_mode=getattr(owner,'price_mode','neto');self.price_mode_label=tk.StringVar(value=MODES[self.price_mode])
-        self.owner=owner;self.data=None;self.running=False;self.win=tk.Toplevel(owner.root);w=self.win;w.title('Comparar periodos · ByotSales');w.transient(owner.root);w.geometry(f'{min(1160,owner.root.winfo_screenwidth()-70)}x{min(820,owner.root.winfo_screenheight()-100)}');w.minsize(900,650)
+        self.owner=owner;self.data=None;self.running=False;self.win=tk.Toplevel(owner.root);w=self.win;w.title('Comparar periodos · ByotSales');w.resizable(True,True);
+        from ventana_area import fit_window
+        fit_window(w,owner.root,1160,820,(900,650))
         dates=ttk.Frame(w,padding=12);dates.pack(fill='x');self.vars={};self.date_fields=[]
         start=owner.start.get();end=owner.end.get()
         def prior(s):

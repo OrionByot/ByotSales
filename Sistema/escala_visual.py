@@ -39,8 +39,10 @@ def wrap_toolbar(parent,left,right,wrapped_anchor='w'):
     left.grid(row=0,column=0,sticky='w');right.grid(row=0,column=1,sticky='e')
     state=[None]
     def fit(event):
-        narrow=event.width<left.winfo_reqwidth()+right.winfo_reqwidth()+18
+        narrow=parent.winfo_width()<left.winfo_reqwidth()+right.winfo_reqwidth()+18
         if state[0]==narrow:return
         state[0]=narrow
         right.grid_configure(row=1 if narrow else 0,column=0 if narrow else 1,sticky=wrapped_anchor if narrow else 'e',pady=(4,0) if narrow else 0)
     parent.bind('<Configure>',fit)
+    left.bind('<Configure>',fit,add='+')
+    right.bind('<Configure>',fit,add='+')

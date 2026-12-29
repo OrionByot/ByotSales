@@ -12,12 +12,12 @@ def independent_history(start,end,today=None):
     a,b=date.fromisoformat(start),date.fromisoformat(end)
     return full_year(start,end) or (a.year==b.year==now.year and a<b and b>=now)
 
-def prior_bounds(start,end):
+def prior_bounds(start,end,years=1):
     a,b=date.fromisoformat(start),date.fromisoformat(end)
-    if a==b and (a.month,a.day)==(2,29):
-        return None
+    if years<1 or min(a.year,b.year)<=years:return None
+    if a==b and (a.month,a.day)==(2,29) and monthrange(a.year-years,2)[1]!=29:return None
     def shifted(d,month_end=False):
-        y=d.year-1
+        y=d.year-years
         limit=monthrange(y,d.month)[1]
         return date(y,d.month,limit if month_end else min(d.day,limit)).isoformat()
     return shifted(a),shifted(b,b>a and b.day==monthrange(b.year,b.month)[1])
@@ -62,15 +62,15 @@ def choose(pool,start,end,grain,months=None):
             scores.append(scores[-1]);chosen.append(chosen[-1])
     return chosen[-1],scores[-1][0]
 
-def rows_with_history(db,rows,start,end,grain,filters,months):
+def rows_with_history(db,rows,start,end,grain,filters,months,years=1):
     from filtros import sql_filters
     from periodos import period_days
     from puntos import period_dates
-    bounds=prior_bounds(start,end)
+    bounds=prior_bounds(start,end,years)
     pool=candidates(db,*bounds) if bounds else []
-    earlier=None if months is None else {(y-1,m) for y,m in months}
+    earlier=None if months is None else {(y-years,m) for y,m in months}
     for row in rows:
-        bounds=prior_bounds(row['inicio'],row['fin'])
+        bounds=prior_bounds(row['inicio'],row['fin'],years)
         result=dict(row,base_unidades=None,base_soles=None,precio_base=None,fechas_base='',base_cobertura='Sin datos',historico_anual=True)
         if bounds:
             first,last=bounds
@@ -97,13 +97,13 @@ def rows_with_history(db,rows,start,end,grain,filters,months):
                               fechas_base=period_dates(selected),base_cobertura=f'{covered}/{expected} días')
         yield result
 
-def historical_downloads(db,start,end,months,mode,now):
+def historical_downloads(db,start,end,months,mode,now,years=1):
     """Para el año en curso, pide solo lo que falte para cerrar la curva anterior."""
     from app import buckets
     from periodos import period_days,verification_due
-    old=prior_bounds(start,end)
+    old=prior_bounds(start,end,years)
     if not old:return [],[],set()
-    earlier=None if months is None else {(y-1,m) for y,m in months}
+    earlier=None if months is None else {(y-years,m) for y,m in months}
     pool=candidates(db,*old); missing=[]; periods=[]; unavailable=set()
     no_data={r['fecha']:r['verificado'] for r in db.execute('SELECT fecha,verificado FROM consultas_sin_datos')}
     for first,last,_ in buckets(*old,'Mes'):

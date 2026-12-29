@@ -15,15 +15,22 @@
 <div class="card"><h2>Comparación y cobertura</h2><div id="comparison"></div><p id="coverage"></p><p class="muted">Tu participación se aplica a la venta neta reportada. No incluye costos ni otros ajustes de liquidación. El promedio por unidad incluye devoluciones y solo se calcula si las unidades netas son positivas.</p><p class="muted">Colores del índice Actual / Base: rojo &lt;90%, amarillo 90% a &lt;100%, verde 100% a 110%, azul &gt;110%.</p></div></section>
 <section class="card"><div class="tools spread"><h2>Detalle por periodo</h2><div class="tools"><label>Buscar <input id="search" type="search" placeholder="Fecha, periodo o cobertura"></label><button id="csv">Descargar detalle CSV</button></div></div><p class="muted"><small>Los valores y el CSV corresponden al periodo y filtros indicados en este documento.</small></p><div class="table-wrap"><table><thead><tr><th>Periodo</th><th>Unidades</th><th>Ventas S/</th><th>Venta base S/</th><th>Promedio S/ por unidad</th><th>Tu participación S/</th><th>Cobertura</th></tr></thead><tbody id="details"></tbody></table></div></section>
 <footer id="footer"></footer>
-</main><script id="data" type="application/json">/*RTMODA_DATA*/</script><script>
+</main><script id="data" data-encoding="/*RTMODA_ENCODING*/" type="application/json">/*RTMODA_DATA*/</script><script>
 'use strict';
-const D=JSON.parse(document.getElementById('data').textContent),K=D.kpis,$=id=>document.getElementById(id),money=n=>n==null?'—':'S/ '+num(n,2),num=(n,d=0)=>n==null?'—':Number(n).toLocaleString('es-PE',{minimumFractionDigits:d,maximumFractionDigits:d}),pct=n=>n==null?'—':num(n*100,2)+'%',date=s=>s.split('-').reverse().join('/');
-const mobileReport=D.layout==='movil',isExcelComercial=Boolean(D.source_excel);
-document.body.dataset.layout=mobileReport?'movil':'escritorio';
+/*RTMODA_UNPACK*/
+(async()=>{
+const D=await decodeReport(document.getElementById('data')),K=D.kpis,$=id=>document.getElementById(id),money=n=>n==null?'—':'S/ '+num(n,2),num=(n,d=0)=>n==null?'—':Number(n).toLocaleString('es-PE',{minimumFractionDigits:d,maximumFractionDigits:d}),pct=n=>n==null?'—':num(n*100,2)+'%',date=s=>s.split('-').reverse().join('/');
+const reportViewport=window.matchMedia('(max-width: 760px)');
+const adaptiveReport=D.layout==='adaptable';
+let mobileReport=D.layout==='movil'||(adaptiveReport&&reportViewport.matches);
+const isExcelComercial=Boolean(D.source_excel);
+function syncReportLayout(){mobileReport=D.layout==='movil'||(adaptiveReport&&reportViewport.matches);document.body.dataset.layout=mobileReport?'movil':'escritorio';}
+syncReportLayout();
+if(adaptiveReport){if(reportViewport.addEventListener)reportViewport.addEventListener('change',syncReportLayout);else reportViewport.addListener(syncReportLayout);}
 const brand=D.brand||'ByotSales';
 document.body.dataset.brand=isExcelComercial?'excel':'comparativo';
 document.querySelector('h1').textContent=brand;
-document.title=brand+' · Reporte '+(mobileReport?'móvil':'escritorio');
+document.title=brand+' · Reporte '+(adaptiveReport?'interactivo':(mobileReport?'móvil':'escritorio'));
 const applyPalette=()=>{const palette=D.palettes?.[document.body.classList.contains('dark')?'dark':'light'];if(palette)for(const k of ['bg','card','ink','muted','line','accent','base','navy','red','yellow','green'])if(palette[k])document.body.style.setProperty('--'+k,palette[k]);};
 if(D.theme==='Oscuro')document.body.classList.add('dark');applyPalette();
 const text=(id,value)=>$(id).textContent=value,add=(parent,tag,value,cls)=>{const e=document.createElement(tag);if(value!=null)e.textContent=value;if(cls)e.className=cls;parent.append(e);return e;};
@@ -49,15 +56,15 @@ function trendLimits(values,price=false){
  return [low>=0?Math.max(0,low-pad):low-pad,high+pad];
 }
 function drawTrend(){
- const rows=D.curva||D.filas,yearly=!!D.historico_anual&&!!D.curva,hasBase=yearly?rows.some(r=>r.base_soles!=null||r.base_unidades!=null):K.base_comparable;
+ const rows=D.curva||D.filas,yearly=!!(D.historico_anual||K.base_historica)&&!!D.curva,hasBase=yearly?rows.some(r=>r.base_soles!=null||r.base_unidades!=null):K.base_comparable;
  const metric=$('metric').value,units=metric==='unidades',price=metric==='precio',a=units?'unidades':price?'precio_medio':'soles',b=units?'base_unidades':price?'precio_base':'base_soles';
  const shown=v=>price?(window.rtRankUI?.price(v)??(v==null?null:D.precio_con_igv?v*1.18:v)):v;
- $('trend').replaceChildren();$('point').style.display='none';text('trend-title','Evolución · '+(units?'unidades':price?'precio promedio (S/)':'S/'));$('base-legend').style.display=hasBase?'':'none';if(hasBase)$('base-legend').lastChild.textContent=yearly||K.base_anio_anterior?'Año anterior':'Periodo base';
+ $('trend').replaceChildren();$('point').style.display='none';text('trend-title','Evolución · '+(units?'unidades':price?'precio promedio (S/)':'S/'));$('base-legend').style.display=hasBase?'':'none';if(hasBase)$('base-legend').lastChild.textContent=K.base_label||(yearly||K.base_anio_anterior?'Año anterior':'Periodo base');
  const known=rows.flatMap(r=>[shown(r[a]),...(hasBase?[shown(r[b])]:[])]).filter(v=>v!=null);
  if(!known.length){add($('trend'),'div','No hay datos con este nivel de detalle.','empty');return;}
  const width=Math.max(300,Math.floor($('trend').clientWidth||600)),height=270,svg=svgEl($('trend'),'svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':'Evolución de '+(units?'unidades':price?'precio promedio':'ventas')+', con puntos seleccionables'}),left=62,right=width-22,top=20,bottom=220,limits=trendLimits(known,price),lo=limits[0],hi=limits[1],y=v=>bottom-(v-lo)/(hi-lo||1)*(bottom-top),x=i=>left+(right-left)*(rows.length>1?i/(rows.length-1):.5);
  for(const n of Array.from({length:5},(_,i)=>lo+(hi-lo)*i/4)){svgEl(svg,'line',{x1:left,y1:y(n),x2:right,y2:y(n),stroke:'var(--line)'});svgEl(svg,'text',{x:left-10,y:y(n)+4,'text-anchor':'end',fill:'var(--muted)','font-size':12},(Math.abs(n)>=1000000?num(n/1000000,1)+'M':Math.abs(n)>=1000?num(n/1000,1)+'k':num(n,price?2:0)));}
- for(const [field,color,title] of [...(hasBase?[[b,'var(--base)',yearly||K.base_anio_anterior?'Año anterior':'Periodo base']]:[]),[a,'var(--accent)','Periodo elegido']]){
+ for(const [field,color,title] of [...(hasBase?[[b,'var(--base)',K.base_label||(yearly||K.base_anio_anterior?'Año anterior':'Periodo base')]]:[]),[a,'var(--accent)','Periodo elegido']]){
   let segment=[];const flush=()=>{if(segment.length>1)svgEl(svg,'polyline',{points:segment.join(' '),fill:'none',stroke:color,'stroke-width':3,...(field===b?{'stroke-dasharray':'4 5'}:{})});segment=[];};
   rows.forEach((r,i)=>{const v=shown(r[field]);if(v==null||field===a&&r.zero_status==='provisional'){flush();return;}segment.push(x(i)+','+y(v));});flush();
   rows.forEach((r,i)=>{const v=shown(r[field]);if(v==null)return;const provisional=field===a&&r.zero_status==='provisional',verified=field===a&&r.zero_status==='verificado',dates=field===b?(r.fechas_base||'Fechas base sin identificar'):(r.fechas_actuales||date(r.inicio)+' al '+date(r.fin)),info=title+'\n'+dates+'\n'+(units?num(v)+' unidades':money(v))+'\nCobertura: '+(yearly&&field===b?r.base_cobertura:r.cobertura)+(provisional?'\nSin registro: no equivale a cero confirmado.':verified?'\nCero verificado.':'');const circle=svgEl(svg,'circle',{cx:x(i),cy:y(v),r:width<480?5:6,fill:provisional?'var(--card)':color,...(provisional?{stroke:color,'stroke-width':2,'stroke-dasharray':'2 2','data-provisional':'true'}:{}),'aria-label':info});svgEl(circle,'title',{},info);activate(circle,()=>{showTip('point',info);for(const tr of $('details').children)tr.classList.toggle('active',tr.dataset.periodo===r.periodo);});});
@@ -89,4 +96,5 @@ $('csv').addEventListener('click',()=>{const quote=v=>'"'+String(typeof v==='str
 if(D.metric)$('ranking-metric').value=D.metric;if(D.chart_metrics?.tendencia)$('metric').value=D.chart_metrics.tendencia;text('theme',document.body.classList.contains('dark')?'Tema claro':'Tema oscuro');
 drawTrend();drawRanking();drawTable();
 /*RTMODA_ENGINE*/
+})().catch(error=>{const warning=document.createElement("p");warning.setAttribute("role","alert");warning.textContent="No se pudo abrir el reporte: "+error.message;document.body.prepend(warning);console.error(error);});
 </script></body></html>

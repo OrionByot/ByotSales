@@ -1,4 +1,4 @@
-from dataclasses import dataclass,asdict
+from dataclasses import dataclass,asdict,replace
 from pathlib import Path
 import json,os,re,uuid,unicodedata,shutil
 INSTALL=Path(os.environ.get('RTMODA_DATA_ROOT',Path(__file__).resolve().parent.parent))
@@ -18,12 +18,30 @@ class Modulo:
  automatico:bool=False
  hora_programada:str=''
  proveedor_codigo:str=''
+ modulos_activos:tuple[str,...]=('ventas','catalogo')
  @property
  def root(self):return INSTALL/self.carpeta
  @property
- def ventana(self):return 'ByotSales - '+self.titulo
+ def ventana(self):return ('ByotSales Piloto - ' if os.environ.get('BYOTSALES_PILOT')=='1' else 'ByotSales - ')+self.titulo
 MODULOS=[]
 INDEX={}
+CORE_MODULES=('ventas','catalogo')
+def module_ids(values):
+ if not isinstance(values,(tuple,list)):raise ValueError('Módulos inválidos')
+ if any(not isinstance(v,str) or not re.fullmatch(r'[a-z][a-z0-9_-]{0,70}',v) for v in values):raise ValueError('Módulo inválido')
+ # Core modules are invariants; preserve optional and forward-compatible identifiers.
+ return tuple(dict.fromkeys((*CORE_MODULES,*values)))
+def enable_module(brand_id,module_id):
+ old=INDEX[brand_id]
+ enabled=module_ids((*old.modulos_activos,module_id))
+ if enabled==old.modulos_activos:return old
+ brand=replace(old,modulos_activos=enabled)
+ MODULOS[MODULOS.index(old)]=brand;INDEX[brand.id]=brand
+ try:save()
+ except Exception:
+  MODULOS[MODULOS.index(brand)]=old;INDEX[old.id]=old
+  raise
+ return brand
 def save():
  INSTALL.mkdir(parents=True,exist_ok=True);p=REGISTRY.with_suffix('.tmp')
  p.write_text(json.dumps([asdict(m) for m in MODULOS],ensure_ascii=False,indent=2),encoding='utf8');os.replace(p,REGISTRY)
@@ -36,6 +54,7 @@ def refresh():
    if 'excel_comercial' not in data:
     old_key=next((k for k in data if k.startswith('excel_')),None)
     if old_key:data['excel_comercial']=bool(data.pop(old_key))
+   data['modulos_activos']=module_ids(data.get('modulos_activos',()))
    m=Modulo(**data)
    if not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,70}',m.id) or not m.root.resolve().is_relative_to(INSTALL.resolve()):raise ValueError('Registro inválido')
    MODULOS.append(m);INDEX[m.id]=m
@@ -81,7 +100,7 @@ def create(name,source,logo='',percentage=100,old=None,automatic=False,credentia
    usuario,clave=credential
    guardar(usuario,clave,ident)
   elif not old or not leer(ident,old.legacy and not old.carpeta):raise ValueError('Completa el correo y contraseña de Oechsle.')
- m=Modulo(ident,name,name,folder,logo_name,portal_oechsle=source=='oechsle',excel_comercial=source=='excel',porcentaje=percentage,legacy=old.legacy if old else False,automatico=bool(automatic),hora_programada=hora,proveedor_codigo=proveedor_codigo)
+ m=Modulo(ident,name,name,folder,logo_name,portal_oechsle=source=='oechsle',excel_comercial=source=='excel',porcentaje=percentage,legacy=old.legacy if old else False,automatico=bool(automatic),hora_programada=hora,proveedor_codigo=proveedor_codigo,modulos_activos=old.modulos_activos if old else CORE_MODULES)
  if catalog_backup is not None:
   from catalogo_portable import import_for_module
   import_for_module(m,catalog_backup)

@@ -50,9 +50,11 @@ def detail_position(point,width,height,bw,bh,top=70):
 def install_points(canvas,points,colors,top=70):
     # Reemplaza los manejadores al redibujar, sin acumular eventos de curvas antiguas.
     def show(event):
-        canvas.delete('point_detail')
         p=nearest_point(points,canvas.canvasx(event.x),canvas.canvasy(event.y))
-        if not p:return
+        if p:show_point(p)
+        else:canvas.delete('point_detail')
+    def show_point(p,keyboard=False):
+        canvas.delete('point_detail')
         canvas.create_oval(p['x']-6,p['y']-6,p['x']+6,p['y']+6,outline=colors['accent'],width=2,tags='point_detail')
         width=min(460,max(140,canvas.winfo_width()-28))
         text=canvas.create_text(0,0,text=p['text'],width=width-20,anchor='nw',fill=colors['ink'],font=('Segoe UI',11),tags='point_detail')
@@ -65,6 +67,7 @@ def install_points(canvas,points,colors,top=70):
         position=detail_position(p,canvas.winfo_width(),canvas.winfo_height(),bw,bh,safe_top)
         if position is None:
             canvas.delete(text)
+            if keyboard:return
             from ventana_detalle import show_detail
             show_detail('Detalle del punto',p['text'],parent=canvas.winfo_toplevel())
             return
@@ -80,3 +83,17 @@ def install_points(canvas,points,colors,top=70):
     canvas.bind('<Button-1>',show)
     canvas.bind('<Motion>',lambda event:canvas.configure(cursor='hand2' if nearest_point(points,canvas.canvasx(event.x),canvas.canvasy(event.y)) else ''))
     canvas.bind('<Escape>',lambda event:canvas.delete('point_detail'))
+    from keyboard_nav import bind_rank_keyboard
+    canvas._kb_axis='x'
+    targets=[]
+    def choose(row):
+        from ventana_detalle import show_detail
+        show_detail('Detalle del punto',row['point']['text'],parent=canvas.winfo_toplevel())
+    bind_rank_keyboard(canvas,targets,choose,lambda row,rect:show_point(row['point'],True),lambda:canvas.delete('point_detail'))
+    def finish():
+        if not canvas.winfo_exists() or canvas._kb_targets is not targets:return
+        for i,p in enumerate(sorted(points,key=lambda p:(p['x'],p['y']))):
+            x,y=p['x'],p['y']
+            targets.append((x-9,y-9,x+9,y+9,{'etiqueta':p['text'],'point':p}))
+        if canvas.focus_get() is canvas:canvas._kb_painter(True)
+    canvas.after_idle(finish)

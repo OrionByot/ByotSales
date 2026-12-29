@@ -22,14 +22,30 @@ def attribution(rows, actual, previous, units=False):
     total_a,total_b=number(actual,units),number(previous,units)
     check=lambda v:abs(v)<= (Decimal('0.00001') if units else ZERO)
     if not check(sum((r['actual'] for r in result),ZERO)-total_a) or not check(sum((r['base'] for r in result),ZERO)-total_b):return None
-    result.sort(key=lambda r:(-abs(r['delta']),r['name'].casefold(),r['name']))
+    result.sort(key=lambda r:(0 if r['delta']<0 else 1 if r['delta']>0 else 2,-abs(r['delta']),r['name'].casefold(),r['name']))
     negative=-sum((r['delta'] for r in result if r['delta']<0),ZERO)
     positive=sum((r['delta'] for r in result if r['delta']>0),ZERO)
     net=total_a-total_b
     for r in result:
         d=r['delta'];r['share']=(-d/negative if d<0 and negative else (d/positive if d>0 and positive else None))
         r['net_share']=d/net if net else None
-    return dict(rows=result,negative=negative,positive=positive,net=net,actual=total_a,base=total_b)
+    return dict(rows=result,negative=negative,positive=positive,net=net,actual=total_a,base=total_b,priorities=concentration(result))
+
+def concentration(rows,threshold=Decimal('0.8')):
+    """Smallest set reaching 80% of losses/gains separately, never of net."""
+    output={}
+    for side,sign in [('losses',-1),('gains',1)]:
+        ranked=sorted((r for r in rows if r['delta']*sign>0),key=lambda r:(-abs(r['delta']),r['name'].casefold(),r['name']))
+        total=sum((abs(r['delta']) for r in ranked),ZERO)
+        running=ZERO;priority=[];details=[]
+        for r in ranked:
+            before=running;running+=abs(r['delta'])
+            item=dict(r,cumulative=running/total if total else ZERO)
+            details.append(item)
+            if total and before/total<threshold:priority.append(item)
+        output[side]=dict(rows=details,priority=priority,count=len(priority),total_count=len(ranked),total=total,share=(sum((abs(r['delta']) for r in priority),ZERO)/total if total else None))
+    return output
+
 
 def fmt(value,units=False,signed=False):
     if value is None:return '—'
@@ -160,12 +176,12 @@ class DeltaPanel:
         from temas import palette_for
         a=self.app;a.show_filter_reset(self.live_reset);k=getattr(a,'kpis',{})
         pal=getattr(a,'active_palette',None) or palette_for(a.theme_choice.get(),a.vision_choice.get())
-        self.scroll.configure(background=pal['bg']);self.hint.configure(text='Rojo: caída · Verde: aumento · Toca una barra para filtrar. Pasa el cursor para ver el aporte.')
+        self.scroll.configure(background=pal['bg']);self.hint.configure(text='Rojo: caída · Verde: aumento · Prioridad: elementos que acumulan al menos 80% de cada cambio. Pulsa una barra para filtrar.')
         self.remember_view()
         self._queue_region()
         for child in self.body.winfo_children():child.destroy()
         self.snapshot={}
-        if not k.get('base_anio_anterior') or not k.get('base_comparable'):
+        if not (k.get('base_anio_anterior') or k.get('base_historica')) or not k.get('base_comparable'):
             self.note.set('Sin comparación anual válida. '+(k.get('motivo_base') or 'Selecciona un periodo con datos comparables.'))
             self._cards(pal,False,None,None,None,None,2)
             self._bind_wheel(self.body)
@@ -174,7 +190,7 @@ class DeltaPanel:
         if actual is None or previous is None:
             self.note.set('No hay datos para calcular la variación.');return
         net=number(actual)-number(previous)
-        self.note.set(f"Mismos días de ambos años · {k['dias']}/{k['dias_solicitados']} días con datos.")
+        self.note.set(f"Comparación contra {k.get('base_label','año anterior')} · {k['dias']}/{k['dias_solicitados']} días con datos.")
         width=self.scroll.winfo_width()
         cols=3 if width>=1080 else 1
         for i in range(3):self.body.columnconfigure(i,weight=1 if i<cols else 0,uniform='variance' if i<cols else '')
@@ -200,12 +216,38 @@ class DeltaPanel:
             if data is None:
                 self._metric_button(frame,key,units).pack(anchor='e')
                 self._empty_chart(frame,'El desglose no cuadra con el total; no se estima.',215 if wide else 229,pal)
-            elif wide:
-                self._stores(frame,data,units,pal)
             else:
-                self._chart(frame,key,data,units,pal,cols)
+                self._priority_summary(frame,key,data,units,pal,cols)
+                if wide:self._stores(frame,data,units,pal)
+                else:self._chart(frame,key,data,units,pal,cols)
         self._bind_wheel(self.body)
         self._queue_region()
+
+    def _priority_summary(self,frame,key,data,units,pal,cols):
+        info=data['priorities'];box=ttk.Frame(frame);box.pack(fill='x',pady=(1,4))
+        width=max(240,self.scroll.winfo_width()//(1 if key=='tienda' else cols)-80)
+        for side,title,color in [('losses','Atención prioritaria',pal['red']),('gains','Compensaciones',pal['green'])]:
+            g=info[side]
+            names=', '.join(r['name'] for r in g['priority'][:3])
+            if g['count']>3:names+=f" y {g['count']-3} más"
+            label=f"{title}: {g['count']} de {g['total_count']} explican {percent(g['share'])}" if g['count'] else title+': sin cambios'
+            ttk.Label(box,text=label,foreground=color,font=('Segoe UI',10,'bold'),wraplength=width).pack(anchor='w')
+            if names:ttk.Label(box,text=names,wraplength=width).pack(anchor='w',pady=(0,3))
+        if data['negative']:
+            ttk.Label(box,text=f"Los aumentos compensan {percent(data['positive']/data['negative'])} de las caídas.",wraplength=width).pack(anchor='w')
+        def show():
+            from ventana_detalle import DetailWindow
+            lines=[]
+            for side,title in [('losses','CAÍDAS — donde prestar atención'),('gains','AUMENTOS — qué sostiene el resultado')]:
+                g=info[side]
+                lines.append(title+': '+fmt(-g['total'] if side=='losses' else g['total'],units,True))
+                marked={r['name'] for r in g['priority']}
+                for r in g['rows']:
+                    lines.append(f"{'Prioridad · ' if r['name'] in marked else ''}{r['name']} | {fmt(r['delta'],units,True)} | Aporte: {percent(r['share'])} | Acumulado: {percent(r['cumulative'])}")
+                lines.append('')
+            lines.append('La concentración mide contribución a los cambios, no demuestra la causa comercial. Cada dimensión explica el mismo resultado desde un ángulo diferente; no se suman entre sí.')
+            DetailWindow(self.app.root,'Prioridades por '+GROUPS[key].lower(),'\n'.join(lines))
+        ttk.Button(box,text='Ver desglose completo',style='Compact.TButton',command=show).pack(anchor='e',pady=(2,0))
 
     def _cards(self,pal,units,net,actual,previous,lead,columns,span=1):
         panel=ttk.Frame(self.body)
@@ -213,9 +255,9 @@ class DeltaPanel:
         for col in range(columns):panel.columnconfigure(col,weight=1,uniform='kpi')
         difference=pal['red'] if net is not None and net<0 else pal['green'] if net else pal['ink']
         records=(
-            ('Diferencia neta',fmt(net,units,True),'Actual menos año anterior',difference),
+            ('Diferencia neta',fmt(net,units,True),'Actual menos '+self.app.kpis.get('base_label','año anterior'),difference),
             ('Periodo actual',fmt(actual,units),'Solo ventas registradas',pal['accent']),
-            ('Año anterior',fmt(previous,units),'Mismos días comparables',pal['accent']),
+            (self.app.kpis.get('base_label','Año anterior'),fmt(previous,units),'Mismos días comparables',pal['accent']),
             ('Mayor caída por tienda',lead['name'] if lead else '—',
               fmt(lead['delta'],units,True)+' · '+percent(lead['share'])+' de las caídas' if lead else 'Sin caída identificada',
               pal['red'] if lead else pal['accent']))
@@ -310,4 +352,3 @@ class DeltaPanel:
                 can.tag_bind(tag,'<Enter>',lambda e:can.configure(cursor='hand2'))
                 can.tag_bind(tag,'<Leave>',lambda e:can.configure(cursor=''))
         can.bind('<Configure>',draw)
-

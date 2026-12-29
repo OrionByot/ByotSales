@@ -12,12 +12,12 @@ class FilterVar(tk.StringVar):
         super().set(' + '.join(self.selected) if self.selected else 'Todas')
 
 class FilterBox(ttk.Frame):
-    def __init__(self,parent,textvariable,values=(),width=17,allow_multiple=True,**kwargs):
-        super().__init__(parent);self.variable=textvariable;self.values=list(values);self.multiple=False;self.popup=None;self.allow_multiple=allow_multiple
+    def __init__(self,parent,textvariable,values=(),width=17,allow_multiple=True,explicit_modes=False,**kwargs):
+        super().__init__(parent);self.variable=textvariable;self.values=list(values);self.multiple=False;self.popup=None;self.allow_multiple=allow_multiple;self.explicit_modes=explicit_modes
         self.caption=tk.StringVar(self,value='Todas ▾')
         self.field=ttk.Button(self,textvariable=self.caption,width=width,command=self.open);self.field.pack(side='left',fill='x',expand=True)
         ttk.Style(self).configure('FilterMulti.TButton',font=('Segoe UI',11),padding=(3,2))
-        self.toggle=ttk.Button(self,text='☷',width=2,style='FilterMulti.TButton',command=self.toggle_multi)
+        self.toggle=ttk.Button(self,text='☷',width=7 if explicit_modes else 2,style='FilterMulti.TButton',command=self.toggle_multi)
         if allow_multiple:self.toggle.pack(side='right',padx=(4,0))
         def type_to_search(event):
             if event.char and event.char.isprintable() and event.char.strip() and not event.state&4:
@@ -34,6 +34,7 @@ class FilterBox(ttk.Frame):
         if len(label)>29:label=label[:27]+'…'
         self.caption.set(label+' ▾')
         self.toggle.configure(text='☑' if self.multiple else '☷')
+        if self.explicit_modes:self.toggle.configure(text='Varias' if self.multiple else 'Una')
     def __setitem__(self,key,value):
         if key=='values':self.values=list(value)
         else:super().__setitem__(key,value)

@@ -53,13 +53,14 @@ def wanted_offset(labels,selected,current,view,step,content,preferred=None,margi
 class ScrollRank:
     def __init__(self,parent,axis='y',height=275,interactive=True):
         self.axis=axis;self.interactive=interactive;self.active=False;self.on_activate=None
-        self.border_bg='white';self.frame=tk.Frame(parent,bg='white',highlightthickness=2 if interactive else 0,highlightbackground='white',highlightcolor='white')
+        self.border_bg='white';self.frame=tk.Frame(parent,bg='white',highlightthickness=2,highlightbackground='white',highlightcolor='white')
         self.frame.columnconfigure(0,weight=1);self.frame.rowconfigure(1,weight=1)
         self.header=tk.Frame(self.frame,bg='white');self.header.grid(row=0,column=0,columnspan=2,sticky='ew')
         self.title=tk.Label(self.header,background='white',font=('Segoe UI',11,'bold'),anchor='w',padx=12,pady=8)
         self.title.pack(side='left',fill='x',expand=True)
         self.canvas=tk.Canvas(self.frame,bg='white',height=height,width=220,highlightthickness=0)
         self.canvas.grid(row=1,column=0,sticky='nsew')
+        self.canvas._byot_card=self
         self.scroll=ttk.Scrollbar(self.frame,orient='vertical' if axis=='y' else 'horizontal',command=self.scrollbar,style='Rank.Vertical.TScrollbar' if axis=='y' else 'Rank.Horizontal.TScrollbar')
         if interactive:
             self.scroll.grid(row=1,column=1,sticky='ns') if axis=='y' else self.scroll.grid(row=2,column=0,sticky='ew')

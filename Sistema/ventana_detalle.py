@@ -60,11 +60,9 @@ class DetailWindow:
         for key in ('<Control-plus>','<Control-equal>','<Control-KP_Add>'):w.bind(key,lambda event:self.resize(1))
         for key in ('<Control-minus>','<Control-KP_Subtract>'):w.bind(key,lambda event:self.resize(-1))
         self.set_content(title,text,comparison);self.apply_palette(self.palette)
-        width=min(760,max(460,w.winfo_screenwidth()-80));height=min(560,max(320,w.winfo_screenheight()-100))
-        parent.update_idletasks()
-        x=max(0,min(parent.winfo_rootx()+(parent.winfo_width()-width)//2,w.winfo_screenwidth()-width))
-        y=max(0,min(parent.winfo_rooty()+(parent.winfo_height()-height)//2,w.winfo_screenheight()-height))
-        w.geometry(f'{width}x{height}+{x}+{y}');w.deiconify();self.close_button.focus_set()
+        from ventana_area import fit_window
+        fit_window(w,parent,760,560,(460,300))
+        w.deiconify();self.close_button.focus_set()
         from detalles import bind_hover
         bind_hover(self.minus,lambda:'Reducir el tamaño del texto · Ctrl + −')
         bind_hover(self.plus,lambda:'Ampliar el tamaño del texto · Ctrl + +')

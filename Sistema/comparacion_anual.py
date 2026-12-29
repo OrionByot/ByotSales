@@ -66,7 +66,9 @@ def year_rows(db,year,start,end,filters=None,months=None,use_base=True):
 def open_year_comparison(owner):
     previous=getattr(owner,'year_comparison',None)
     if previous is not None and previous.winfo_exists():previous.lift();return
-    w=tk.Toplevel(owner.root);owner.year_comparison=w;w.title('Comparar varios años · ByotSales');w.geometry('1160x760');w.minsize(850,600)
+    w=tk.Toplevel(owner.root);owner.year_comparison=w;w.title('Comparar varios años · ByotSales');
+    from ventana_area import fit_window
+    fit_window(w,owner.root,1160,760,(850,600))
     top=ttk.Frame(w,padding=10);top.pack(fill='x')
     ttk.Label(top,text='Años (separados por coma)').pack(side='left');years=available_years(owner.db)
     choice=tk.StringVar(value=', '.join(map(str,years[:3])));ttk.Entry(top,textvariable=choice,width=24).pack(side='left',padx=6)

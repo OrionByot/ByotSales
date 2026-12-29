@@ -8,7 +8,7 @@ def verified(path,record):
     if "sha512" in record and base64.b64encode(digest(path,"sha512")).decode()!=record["sha512"]: raise RuntimeError("SHA-512 mismatch: "+path.name)
 def download(record,path):
     if not path.exists():
-        request=urllib.request.Request(record["url"],headers={"User-Agent":"ByotSales-build/2.10.1"})
+        request=urllib.request.Request(record["url"],headers={"User-Agent":"ByotSales-build/2.11.0"})
         with urllib.request.urlopen(request,timeout=90) as response, path.open("wb") as stream:
             if not response.url.startswith("https://"): raise RuntimeError("Non-HTTPS redirect")
             shutil.copyfileobj(response,stream)
@@ -79,5 +79,3 @@ def main():
     subprocess.run([str(python/"python.exe"),"-B","-c","import ssl,sqlite3,tkinter,PIL;print('Python dependencies OK',PIL.__version__)"],check=True)
     subprocess.run([str(node/"node.exe"),"-e","const a=require(process.argv[1]);const {Resvg}=require(process.argv[2]);console.log(typeof a.chromium.launch,typeof Resvg)",str(modules/"playwright-core"),str(modules/"@resvg/resvg-js")],check=True)
 if __name__=="__main__":main()
-
-
