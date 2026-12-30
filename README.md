@@ -15,7 +15,7 @@ Microsoft Defender detectó el instalador v2.10.1 como `Trojan:Win32/Wacatac.B!m
 - Catálogo integrado, autocompletado, ficha original y reglas de clasificación.
 - Exportación HTML comprimida sin pérdida, con todos los paneles y datos interactivos; consulta de actualizaciones de GitHub.
 
-[Descargar la versión publicada para Windows x64](https://github.com/OrionByot/ByotSales/releases/tag/v2.11.0). La versión publicada 2.11.0 superó 23 pruebas de regresión, instalación y actualización aisladas, y el análisis de Defender sin detecciones el 29/12/2026. Los ejecutables propios aún no están firmados: la instalación es manual; si Windows alerta, no fuerces la ejecución ni desactives la protección. Verifica las sumas SHA-256 de la publicación. No ejecutes el instalador v2.10.1 mientras continúe su revisión.
+[Descargar ByotSales 2.11.1 para Windows x64](https://github.com/OrionByot/ByotSales/releases/tag/v2.11.1). La versión 2.11.1 superó 24 pruebas de regresión, instalación y actualización aisladas, y el análisis de Defender sin detecciones el 30/12/2026. Los ejecutables propios aún no están firmados: la instalación es manual; si Windows alerta, no fuerces la ejecución ni desactives la protección. Verifica las sumas SHA-256 de la publicación. No ejecutes el instalador v2.10.1 mientras continúe su revisión.
 
 ## Funciones
 
