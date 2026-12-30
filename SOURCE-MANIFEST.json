@@ -33,13 +33,13 @@
     },
     {
       "path": "README.md",
-      "size": 3795,
-      "sha256": "d43954d0a612d666420f0435e71386fee58c801f2185adc6ebadd4e4de74f82d"
+      "size": 3896,
+      "sha256": "bf5daee7063b8dc07c236caa436f6d49631710896c08e0381173b1442547e4b8"
     },
     {
       "path": "Sistema/ACTUALIZACIONES.md",
       "size": 2231,
-      "sha256": "19ab4f397a7bfc38101b1179738cebd8602c957786fd19662f9d4f2bb6204d32"
+      "sha256": "5bfa9046c923f2052e7f69aa17f6688ee17f0a4acfcf1d75b8c4df70c9a20e5e"
     },
     {
       "path": "Sistema/ByotSales.png",
@@ -69,12 +69,12 @@
     {
       "path": "Sistema/actualizaciones.py",
       "size": 22280,
-      "sha256": "94abce257df6178392295c189944014ff9d59ab54d467881105341673cba12f1"
+      "sha256": "5e356b70e3623d5ad00a47dd9183c6f22c07167e29aebcaaf87555e5c0b2115e"
     },
     {
       "path": "Sistema/analisis_modelo.py",
-      "size": 41697,
-      "sha256": "91773da347ffc0e6047e061d1948e79acfef38efb33655c7aea2effd7a032811"
+      "size": 42185,
+      "sha256": "0f29568fa6a3adbb059f4d0b9cf454902785138272015afceeeb133743a78a28"
     },
     {
       "path": "Sistema/ancla_visual.py",
@@ -437,6 +437,11 @@
       "sha256": "409ef113ea1b44259b363732171a95cd3e020e48ebe6fdf623cd90bd247e536c"
     },
     {
+      "path": "Sistema/test_analisis_modelo.py",
+      "size": 2635,
+      "sha256": "474aa00ab56a57ad5406e1e829403df65bfa2ff97d54daeda56203e14d88ec6e"
+    },
+    {
       "path": "Sistema/test_integridad.py",
       "size": 5411,
       "sha256": "619909ba2a3030a04ae3a97180cf8f987cd9c4560209f476702623c728d96032"
@@ -484,12 +489,12 @@
     {
       "path": "WINDOWS-BUILD.md",
       "size": 4396,
-      "sha256": "4907e0b0fa79ad1cdb30ec64387db211f86c8ba31a5654c3b6bdd26f1e574943"
+      "sha256": "98f1eb9133159a1876cc37ccc14ac90261cad882589cba8169875265ba7f8455"
     },
     {
       "path": "installer/windows-x64/Build.py",
       "size": 5632,
-      "sha256": "4945ffe014b95f87b1f2442960ab857ad2ad67fb05add106229f93fbd0613f74"
+      "sha256": "b1473f09f9bf3e674f59b101d30d2d962e314ec5e60bdbbc887485098496b439"
     },
     {
       "path": "installer/windows-x64/Launcher.cs",
@@ -524,7 +529,7 @@
     {
       "path": "scripts/fetch_runtime.py",
       "size": 6578,
-      "sha256": "d6625f2d15d75c0fa0f675d33cd151fad72a3b37b1cf7f71da2c0690e3066c08"
+      "sha256": "ae269e00190b131edda4301d94b04bbef01add453e6452997e1f2a74ad7715af"
     },
     {
       "path": "scripts/runtime-lock.json",
@@ -534,7 +539,7 @@
     {
       "path": "scripts/smoke-windows.ps1",
       "size": 4741,
-      "sha256": "34d4e59792153be3f72594dc226e9aa4aa4d7d030442cf92d5889c3bf8ba3a4f"
+      "sha256": "e6499d97aae335ccd6e1dc5713b9aa026f6b4af740af0a477576d2a8c1c15e4f"
     },
     {
       "path": "scripts/verify_source.py",

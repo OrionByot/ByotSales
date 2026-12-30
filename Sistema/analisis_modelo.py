@@ -569,6 +569,12 @@ class ModelWindow:
         if not hasattr(self,'groups'):return
         import visual
         proxy=SimpleNamespace(canvas=self.trend,results=getattr(self,'curve_rows',self.rows),kpis=self.kpis,price_with_igv=getattr(self.owner,'price_with_igv',False),chart_metrics={'tendencia':self.metric.get()})
+        # The model window has its own dates and prior-year comparison.
+        # Do not depend on the main dashboard's selected comparison year.
+        start,end=self.loaded_scope[1:3]
+        prior=bool(self.kpis.get('base_anio_anterior')) or any(r.get('historico_anual') for r in proxy.results)
+        base_label=('Periodo base' if not prior else str(date.fromisoformat(start).year-1) if start[:4]==end[:4] else 'Año anterior')
+        proxy.historical_base_label=lambda:base_label
         type(self.owner).draw_trend(proxy)
         if not hasattr(self,'_rank_fonts'):
             from tkinter import font as tkfont

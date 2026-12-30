@@ -6,15 +6,16 @@ Aplicación libre de análisis de ventas y reportes comerciales, creada por **Or
 
 Microsoft Defender detectó el instalador v2.10.1 como `Trojan:Win32/Wacatac.B!ml` y el paquete interno como `Trojan:Script/Wacatac.C!ml`. Estamos investigando si se trata de una detección errónea. No ejecutes el instalador ni desactives la protección hasta concluir la revisión.
 
-## ByotSales v2.11.0 — nueva versión
+## ByotSales v2.11.1 — nueva versión
 
+- Corrección de gráficos del análisis independiente de modelo y prueba de regresión.
 - Panel visual y Variación de ventas centralizados, con prioridades de caídas y compensaciones.
 - Comparación histórica configurable por año y filtros cruzados con selección múltiple.
 - Navegación por teclado: Tab desde el cursor, flechas, Enter, Escape y Ctrl+Tab.
 - Catálogo integrado, autocompletado, ficha original y reglas de clasificación.
 - Exportación HTML comprimida sin pérdida, con todos los paneles y datos interactivos; consulta de actualizaciones de GitHub.
 
-[Descargar ByotSales 2.11.0 para Windows x64](https://github.com/OrionByot/ByotSales/releases/tag/v2.11.0). La nueva compilación superó 23 pruebas de regresión, instalación y actualización aisladas, y el análisis de Defender sin detecciones el 29/12/2026. Los ejecutables propios aún no están firmados: la instalación es manual; si Windows alerta, no fuerces la ejecución ni desactives la protección. Verifica las sumas SHA-256 de la publicación. No ejecutes el instalador v2.10.1 mientras continúe su revisión.
+[Descargar la versión publicada para Windows x64](https://github.com/OrionByot/ByotSales/releases/tag/v2.11.0). La versión publicada 2.11.0 superó 23 pruebas de regresión, instalación y actualización aisladas, y el análisis de Defender sin detecciones el 29/12/2026. Los ejecutables propios aún no están firmados: la instalación es manual; si Windows alerta, no fuerces la ejecución ni desactives la protección. Verifica las sumas SHA-256 de la publicación. No ejecutes el instalador v2.10.1 mientras continúe su revisión.
 
 ## Funciones
 
