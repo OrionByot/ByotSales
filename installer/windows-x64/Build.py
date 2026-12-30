@@ -1,7 +1,7 @@
 """Build unsigned ByotSales Windows x64 artifacts from an audited source tree and verified runtime."""
 import argparse, hashlib, json, pathlib, re, subprocess, zipfile
 HERE=pathlib.Path(__file__).resolve().parent
-VERSION="2.11.1"
+VERSION="2.11.2"
 def main():
     parser=argparse.ArgumentParser();parser.add_argument("--source",type=pathlib.Path,default=HERE.parents[1]);parser.add_argument("--runtime-root",type=pathlib.Path,required=True);parser.add_argument("--out",type=pathlib.Path,required=True);parser.add_argument("--commit",default="local-test");args=parser.parse_args()
     src=args.source.resolve();runtime=args.runtime_root.resolve()/"runtime";out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -16,9 +16,9 @@ def main():
 [assembly: AssemblyCompany("ByotSales")]
 [assembly: AssemblyDescription("ByotSales sales analytics")]
 [assembly: AssemblyCopyright("ByotSales contributors - GPL-3.0")]
-[assembly: AssemblyVersion("2.11.1.0")]
-[assembly: AssemblyFileVersion("2.11.1.0")]
-[assembly: AssemblyInformationalVersion("2.11.1")]
+[assembly: AssemblyVersion("2.11.2.0")]
+[assembly: AssemblyFileVersion("2.11.2.0")]
+[assembly: AssemblyInformationalVersion("2.11.2")]
 """,encoding="utf8")
     def compile(name,inputs,refs=(),resources=()):
         command=[str(csc),"/nologo","/target:winexe","/platform:x64","/optimize+", "/win32manifest:"+str(HERE/"Windows.manifest"),"/win32icon:"+str(icon),"/out:"+str(out/name)]

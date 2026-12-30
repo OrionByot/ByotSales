@@ -147,10 +147,17 @@ def bind_hover(widget,get_text,get_comparison=None):
     widget.bind('<Leave>',on_leave,add='+');widget.bind('<Button-1>',on_leave,add='+')
     widget.bind('<Destroy>',on_leave,add='+')
 
-def bind_card(widget,get_details,keyboard=True):
+def bind_card(widget,get_details,keyboard=True,on_configure=None):
     def open_detail(_):
         title,text=get_details();show_detail(title,text,parent=widget.winfo_toplevel())
-    bind_hover(widget,lambda:get_details()[1]+'\n\nToca para consultar el detalle.');widget.bind('<Button-1>',open_detail,add='+');widget.configure(cursor='hand2')
+    help_text='\n\nToca para consultar el detalle.'+(' Clic derecho: configurar participación.' if on_configure else '')
+    bind_hover(widget,lambda:get_details()[1]+help_text);widget.bind('<Button-1>',open_detail,add='+');widget.configure(cursor='hand2')
+    if on_configure:
+        def configure(event):
+            widget.event_generate('<Leave>')
+            on_configure()
+            return 'break'
+        widget.bind('<Button-3>',configure,add='+')
     if keyboard:
         widget._byot_summary_keyboard=True;widget.configure(takefocus=True)
         def paint(event):
@@ -161,7 +168,7 @@ def bind_card(widget,get_details,keyboard=True):
                 pal=getattr(widget._root(),'_rt_palette',None) or palette_for('Claro');widget.configure(highlightbackground=pal['line'],highlightcolor=pal['line'])
         widget.bind('<FocusIn>',paint,add='+');widget.bind('<FocusOut>',clear,add='+')
         widget.bind('<Return>',lambda e:(open_detail(e),'break')[-1])
-    for child in widget.winfo_children():bind_card(child,get_details,False)
+    for child in widget.winfo_children():bind_card(child,get_details,False,on_configure)
 
 FILTER_GOLD='#d7a51d'
 

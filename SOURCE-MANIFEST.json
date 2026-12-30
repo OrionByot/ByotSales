@@ -33,13 +33,13 @@
     },
     {
       "path": "README.md",
-      "size": 3881,
-      "sha256": "6780663425a1717e8dcd9a5d95aea10edaa460d476428c2739dd8a5600dad473"
+      "size": 4030,
+      "sha256": "cb1e350481004bda6bce7dab05006f07aacf3e9301addad6b234a5b3692d6b00"
     },
     {
       "path": "Sistema/ACTUALIZACIONES.md",
       "size": 2231,
-      "sha256": "5bfa9046c923f2052e7f69aa17f6688ee17f0a4acfcf1d75b8c4df70c9a20e5e"
+      "sha256": "21550708dd34cc5fa0b9cc1017c99f32d88ddede9b08da57989249e5f1cc2e06"
     },
     {
       "path": "Sistema/ByotSales.png",
@@ -69,7 +69,7 @@
     {
       "path": "Sistema/actualizaciones.py",
       "size": 22280,
-      "sha256": "5e356b70e3623d5ad00a47dd9183c6f22c07167e29aebcaaf87555e5c0b2115e"
+      "sha256": "736a802c37cfb11bfc26d614886e3eea11992bd9eec447fc33121588907782b1"
     },
     {
       "path": "Sistema/analisis_modelo.py",
@@ -178,8 +178,8 @@
     },
     {
       "path": "Sistema/detalles.py",
-      "size": 14391,
-      "sha256": "64301a3d4470a19b06a977ac86f38d34c9102d73971e19053207d942eeea0d2b"
+      "size": 14718,
+      "sha256": "22ad44c8cb717c92de54a55c9f930a5ff47ba8f00fa5bbf51cf346ba1837c19d"
     },
     {
       "path": "Sistema/dialogos.mjs",
@@ -318,8 +318,8 @@
     },
     {
       "path": "Sistema/modulos_rtmoda.py",
-      "size": 6109,
-      "sha256": "9da65e696a4955601c12a35a72cebd45d920922e443e0c2fb2340d3a56bffe70"
+      "size": 6858,
+      "sha256": "2f7c4913fa4c10b41a2e932573b11c1913c35c01ffcc17590c0d04199944bef5"
     },
     {
       "path": "Sistema/movimientos_modelo.py",
@@ -333,8 +333,8 @@
     },
     {
       "path": "Sistema/panel.py",
-      "size": 14349,
-      "sha256": "b2f443232e7cf1f9fd2af7c10c281b65c25b015e1e87e8b8ddad805954830021"
+      "size": 14471,
+      "sha256": "9ca2394b2d58f06301b49f91dc882b9ac9b6b1ac61d248fac2a78b4d53bcb1ee"
     },
     {
       "path": "Sistema/panel_filtros.py",
@@ -447,6 +447,11 @@
       "sha256": "619909ba2a3030a04ae3a97180cf8f987cd9c4560209f476702623c728d96032"
     },
     {
+      "path": "Sistema/test_participacion.py",
+      "size": 4365,
+      "sha256": "3a2d71ed8c9be346b170aceb52deaba0052c06645b15e54cf074403799dc5b73"
+    },
+    {
       "path": "Sistema/tiendas_grafico.py",
       "size": 1517,
       "sha256": "e68e040862a50522129bba0a37de33932c3f53a874352e5b22d54682d57632d5"
@@ -483,18 +488,18 @@
     },
     {
       "path": "Sistema/visual.py",
-      "size": 113148,
-      "sha256": "eb8430b866ed5f8c6b071a60654b9c6b8802ca16c749da24856b3cfe0c6c9c99"
+      "size": 115225,
+      "sha256": "461dcced7dc5b9e2e868969eb16c6a62b9539932f8fc0ad50703ecd19ca56bcc"
     },
     {
       "path": "WINDOWS-BUILD.md",
       "size": 4396,
-      "sha256": "98f1eb9133159a1876cc37ccc14ac90261cad882589cba8169875265ba7f8455"
+      "sha256": "917533c8a437ccc38209cbb938f1a80ae9808e29e9718c6c6ef28776029f9568"
     },
     {
       "path": "installer/windows-x64/Build.py",
       "size": 5632,
-      "sha256": "b1473f09f9bf3e674f59b101d30d2d962e314ec5e60bdbbc887485098496b439"
+      "sha256": "55f1f855d1f6be77ef115e5c0b3502381144ab8f411983e0b45cf70180f6c77a"
     },
     {
       "path": "installer/windows-x64/Launcher.cs",
@@ -529,7 +534,7 @@
     {
       "path": "scripts/fetch_runtime.py",
       "size": 6578,
-      "sha256": "ae269e00190b131edda4301d94b04bbef01add453e6452997e1f2a74ad7715af"
+      "sha256": "348dc1c7bbe3913cb9afd5c51bd7e488e81e63d55d33f32db4a7baad7ab158ec"
     },
     {
       "path": "scripts/runtime-lock.json",
@@ -539,7 +544,7 @@
     {
       "path": "scripts/smoke-windows.ps1",
       "size": 4741,
-      "sha256": "e6499d97aae335ccd6e1dc5713b9aa026f6b4af740af0a477576d2a8c1c15e4f"
+      "sha256": "42a8b0bbfdaed14e7af055706a1281188d2a5077a6882cbacaecc9d56749ea8c"
     },
     {
       "path": "scripts/verify_source.py",

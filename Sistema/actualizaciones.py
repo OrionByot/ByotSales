@@ -22,7 +22,7 @@ from tkinter import messagebox
 REPO = "OrionByot/ByotSales"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 INSTALL_ROOT = Path(__file__).resolve().parent.parent
-VERSION = "2.11.1"
+VERSION = "2.11.2"
 DENIED_VERSIONS = {(2, 10, 1)}
 # This is intentionally empty until the publisher's certificate is independently
 # verified. Never populate from a downloaded manifest or user-editable settings.

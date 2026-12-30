@@ -255,7 +255,8 @@ def visual_class(base):
             for idx,card in enumerate(self.card_widgets.values()):card.grid_configure(row=idx//columns,column=idx%columns,padx=(0,10 if idx%columns<columns-1 else 0),pady=(0,6 if columns==2 else 0))
         cards.bind('<Configure>',fit_cards)
         from detalles import bind_card,kpi_details
-        for key,card in self.card_widgets.items():bind_card(card,lambda key=key:self.kpi_popup(key))
+        for key,card in self.card_widgets.items():
+            bind_card(card,lambda key=key:self.kpi_popup(key),on_configure=self.configure_participation if key=='share' else None)
         self.panel_note=tk.StringVar();note=ttk.Label(board,textvariable=self.panel_note,foreground=MUTED,font=('Segoe UI',10),wraplength=1100);note.grid(row=1,column=0,columnspan=3,sticky='ew',padx=6,pady=(0,5));note.bind('<Configure>',lambda e:note.configure(wraplength=max(250,self.dashboard_scroll.winfo_width()-25)))
         from detalles import bind_hover
         bind_hover(note,lambda:kpi_details(getattr(self,'kpis',{}),'price')[1]+('' if self.excel_comercial else '\n\n'+kpi_details(getattr(self,'kpis',{}),'income')[1]))
@@ -511,6 +512,40 @@ def visual_class(base):
         from progreso import progress_values
         value,label=progress_values(getattr(self,'update_summary',None),finished,interrupted)
         self.set_progress(value,label)
+
+    def configure_participation(self):
+        from tkinter import simpledialog
+        from modulos_rtmoda import validate_percentage,set_percentage
+        from app import activate_module
+        if self.excel_comercial:return
+        if self.connection_busy():
+            messagebox.showinfo('Tu ingreso','Termina la operación en curso antes de cambiar la participación.',parent=self.root)
+            return
+        initial=f'{self.module.porcentaje:g}'
+        while True:
+            value=simpledialog.askstring('Configurar participación',
+                f'{self.module.nombre}\n\nPorcentaje de las ventas netas que te corresponde (0 a 100).\nAcepta para guardar solo esta marca.',initialvalue=initial,parent=self.root)
+            if value is None:return
+            try:percentage=validate_percentage(value)
+            except ValueError as error:
+                messagebox.showerror('Participación',str(error),parent=self.root);initial=value;continue
+            break
+        if percentage==self.module.porcentaje:return
+        if self.connection_busy():
+            messagebox.showinfo('Tu ingreso','Hay una operación en curso. Intenta de nuevo cuando termine.',parent=self.root)
+            return
+        try:module=set_percentage(self.module.id,percentage)
+        except (OSError,ValueError) as error:
+            messagebox.showerror('Participación',f'No se guardó el cambio.\n{error}',parent=self.root);return
+        self.module=module;activate_module(module)
+        try:
+            if not self.refresh():
+                messagebox.showinfo('Participación','Porcentaje guardado. Pulsa Consultar para actualizar el panel.',parent=self.root)
+        except Exception as error:
+            messagebox.showerror('Participación',f'Porcentaje guardado. No se pudo actualizar la vista.\n{error}',parent=self.root)
+        finally:
+            for window in list(getattr(self,'model_windows',[])):
+                if window.win.winfo_exists():window.invalidate_data()
 
     def kpi_popup(self,key):
         from detalles import kpi_details

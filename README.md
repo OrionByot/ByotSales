@@ -6,7 +6,9 @@ Aplicación libre de análisis de ventas y reportes comerciales, creada por **Or
 
 Microsoft Defender detectó el instalador v2.10.1 como `Trojan:Win32/Wacatac.B!ml` y el paquete interno como `Trojan:Script/Wacatac.C!ml`. Estamos investigando si se trata de una detección errónea. No ejecutes el instalador ni desactives la protección hasta concluir la revisión.
 
-## ByotSales v2.11.1 — nueva versión
+## ByotSales v2.11.2 — nueva versión
+
+- Clic derecho en Tu ingreso para configurar la participación de la marca activa; el porcentaje se muestra en la tarjeta y se conserva localmente.
 
 - Corrección de gráficos del análisis independiente de modelo y prueba de regresión.
 - Panel visual y Variación de ventas centralizados, con prioridades de caídas y compensaciones.

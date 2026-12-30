@@ -1,6 +1,6 @@
 from dataclasses import dataclass,asdict,replace
 from pathlib import Path
-import json,os,re,uuid,unicodedata,shutil
+import json,os,re,uuid,unicodedata,shutil,math
 INSTALL=Path(os.environ.get('RTMODA_DATA_ROOT',Path(__file__).resolve().parent.parent))
 REGISTRY=INSTALL/'marcas.json'
 @dataclass(frozen=True)
@@ -42,6 +42,25 @@ def enable_module(brand_id,module_id):
   MODULOS[MODULOS.index(brand)]=old;INDEX[old.id]=old
   raise
  return brand
+def validate_percentage(value):
+ try:percentage=float(str(value).strip().replace(',', '.'))
+ except (TypeError,ValueError):raise ValueError('Indica un porcentaje entre 0 y 100.') from None
+ if not math.isfinite(percentage) or not 0<=percentage<=100:raise ValueError('Indica un porcentaje entre 0 y 100.')
+ return percentage
+
+def set_percentage(brand_id,value):
+ """Change only the participation setting; do not touch sales or credentials."""
+ old=INDEX[brand_id]
+ percentage=validate_percentage(value)
+ if old.porcentaje==percentage:return old
+ brand=replace(old,porcentaje=percentage)
+ pos=MODULOS.index(old);MODULOS[pos]=brand;INDEX[brand_id]=brand
+ try:save()
+ except Exception:
+  MODULOS[pos]=old;INDEX[brand_id]=old
+  raise
+ return brand
+
 def save():
  INSTALL.mkdir(parents=True,exist_ok=True);p=REGISTRY.with_suffix('.tmp')
  p.write_text(json.dumps([asdict(m) for m in MODULOS],ensure_ascii=False,indent=2),encoding='utf8');os.replace(p,REGISTRY)

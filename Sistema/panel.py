@@ -27,7 +27,9 @@ def draw_summary(canvas,key,kpis):
         canvas.create_text(14,50,text=money(kpis.get('precio_medio')),anchor='nw',width=w-28,fill=NAVY,font=('Segoe UI',26,'bold'))
         canvas.create_text(14,113,text='Según el método de precio elegido',anchor='nw',width=w-28,fill=MUTED,font=('Segoe UI',10))
         return
-    titles={'sales':'VENTAS EN SOLES','units':'UNIDADES VENDIDAS','share':'TU INGRESO','coverage':'COBERTURA'}
+    rate=kpis.get('participacion_porcentaje')
+    share_title='TU INGRESO' if rate is None else f'TU INGRESO · {rate:g}%'
+    titles={'sales':'VENTAS EN SOLES','units':'UNIDADES VENDIDAS','share':share_title,'coverage':'COBERTURA'}
     normal=tkfont.Font(canvas,family='Segoe UI',size=10)
     large=tkfont.Font(canvas,family='Segoe UI',size=27,weight='bold')
     delta_font=tkfont.Font(canvas,family='Segoe UI',size=14,weight='bold')
