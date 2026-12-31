@@ -30,6 +30,13 @@ jobs:
       - name: Verify and extract pinned official runtime
         shell: pwsh
         run: python -B scripts/fetch_runtime.py --work "$env:RUNNER_TEMP/byotsales-dependencies"
+      - name: Test the pinned Node runtime and credential classifier
+        shell: pwsh
+        run: |
+          & "$env:RUNNER_TEMP/byotsales-dependencies/runtime/node/node.exe" --check Sistema/descargar.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Connector syntax failed" }
+          & "$env:RUNNER_TEMP/byotsales-dependencies/runtime/node/node.exe" Sistema/test_credenciales.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Credential regression failed" }
       - name: Build unsigned Windows x64 artifacts
         shell: pwsh
         run: python -B installer/windows-x64/Build.py --source "$env:GITHUB_WORKSPACE" --runtime-root "$env:RUNNER_TEMP/byotsales-dependencies" --out "$env:RUNNER_TEMP/byotsales-artifacts" --commit "$env:GITHUB_SHA"

@@ -25,7 +25,7 @@ $offline=Join-Path $Artifacts 'ByotSales-Setup-x64-Offline.exe'
 foreach($name in 'ByotSales.exe','ByotSales-Uninstall.exe','ByotSales-Setup-x64.exe','ByotSales-Setup-x64-Offline.exe'){
   $info=(Get-Item -LiteralPath (Join-Path $Artifacts $name)).VersionInfo
   Assert ($info.ProductName -eq 'ByotSales') "Invalid product name: $name"
-  Assert ($info.FileVersion -eq '2.11.2.0') "Invalid file version: $name"
+  Assert ($info.FileVersion -eq '2.11.3.0') "Invalid file version: $name"
 }
 Assert ((Install $thin $first) -eq 0) 'Fresh thin installation failed'
 CheckShortcuts $first
@@ -51,9 +51,37 @@ Assert ((Install $offline $first) -eq 0) 'Stopped target failed to update'
 Assert ((Get-FileHash -LiteralPath $registry).Hash -eq $before) 'Update changed brand registry'
 foreach($db in $databases){Assert ((Get-FileHash -LiteralPath $db.FullName).Hash -eq $hashes[$db.FullName]) 'Update changed a database'}
 CheckShortcuts $first
+# Simulate a ByotSales window inside the exact temporary installation.
+# The marker is produced only when the normal WM_DELETE_WINDOW handler runs.
+$closeMarker=Join-Path $first '_closed_gracefully'
+$closeScript=Join-Path $first '_test_close.py'
+@'
+import tkinter as tk
+from pathlib import Path
+r=tk.Tk();r.title("ByotSales - Fictitious");r.attributes("-alpha",0)
+def close():
+    Path(__file__).with_name("_closed_gracefully").write_text("closed",encoding="utf8")
+    r.destroy()
+r.protocol("WM_DELETE_WINDOW",close)
+r.deiconify();r.mainloop()
+'@ | Set-Content -LiteralPath $closeScript -Encoding utf8
+$pythonw=Join-Path $first 'runtime\python\pythonw.exe'
+$gui=Start-Process -FilePath $pythonw -ArgumentList ('-B "'+$closeScript+'"') -WindowStyle Hidden -PassThru
+try{
+  $limit=(Get-Date).AddSeconds(12)
+  do{Start-Sleep -Milliseconds 250;$gui.Refresh()}while(-not $gui.HasExited -and $gui.MainWindowHandle -eq 0 -and (Get-Date) -lt $limit)
+  Assert (-not $gui.HasExited -and $gui.MainWindowHandle -ne 0) 'Graceful close test window unavailable'
+  $result=(Start-Process -FilePath $offline -ArgumentList ('--test-install-close "'+$first+'"') -WindowStyle Hidden -Wait -PassThru).ExitCode
+  Assert ($result -eq 0) 'Update with a closable running window failed'
+  Assert (Test-Path -LiteralPath $closeMarker) 'Window did not close via its normal handler'
+  Assert ((Get-FileHash -LiteralPath $registry).Hash -eq $before) 'Graceful update changed registry'
+  foreach($db in $databases){Assert ((Get-FileHash -LiteralPath $db.FullName).Hash -eq $hashes[$db.FullName]) 'Graceful update changed a database'}
+} finally {
+  if(-not $gui.HasExited){Stop-Process -Id $gui.Id;Wait-Process -Id $gui.Id -ErrorAction SilentlyContinue}
+}
 $bad=Join-Path $root 'Tampered dependencies';New-Item -ItemType Directory -Path $bad | Out-Null
 Copy-Item -LiteralPath $thin -Destination (Join-Path $bad 'ByotSales-Setup-x64.exe')
 Set-Content -LiteralPath (Join-Path $bad 'ByotSales-Runtime-windows-x64.zip') -Value 'tampered'
 Assert ((Install (Join-Path $bad 'ByotSales-Setup-x64.exe') (Join-Path $root 'Rejected')) -ne 0) 'Tampered runtime incorrectly accepted'
 Assert (-not (Test-Path -LiteralPath (Join-Path $root 'Rejected\ByotSales.exe'))) 'Rejected runtime installed app'
-Write-Host 'Verified: metadata, shortcut targets, fresh install with separate portable process, blocked active target/migration, data-preserving update, and rejected tampered runtime.'
+Write-Host 'Verified: metadata, shortcut targets, fresh install with separate portable process, blocked active target/migration, data-preserving graceful update, and rejected tampered runtime.'

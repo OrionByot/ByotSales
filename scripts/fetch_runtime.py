@@ -8,7 +8,7 @@ def verified(path,record):
     if "sha512" in record and base64.b64encode(digest(path,"sha512")).decode()!=record["sha512"]: raise RuntimeError("SHA-512 mismatch: "+path.name)
 def download(record,path):
     if not path.exists():
-        request=urllib.request.Request(record["url"],headers={"User-Agent":"ByotSales-build/2.11.2"})
+        request=urllib.request.Request(record["url"],headers={"User-Agent":"ByotSales-build/2.11.3"})
         with urllib.request.urlopen(request,timeout=90) as response, path.open("wb") as stream:
             if not response.url.startswith("https://"): raise RuntimeError("Non-HTTPS redirect")
             shutil.copyfileobj(response,stream)

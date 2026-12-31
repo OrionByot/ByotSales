@@ -178,13 +178,18 @@ class PeriodComparison:
             ranges=self.ranges()
             if max(ranges['fin'],ranges['base_fin'])>=date.today().isoformat():raise ValueError('Para descargar, ambos periodos deben terminar como máximo ayer.')
             access=owner.account()
-        except (ValueError,TypeError,OSError) as e:messagebox.showerror('Revisar comparación',str(e),parent=self.win);return
+        except (ValueError,TypeError,OSError) as e:
+            from renovar_acceso import MissingOechsleAccount
+            if isinstance(e,MissingOechsleAccount):owner.request_credential_renewal('missing',self.download)
+            else:messagebox.showerror('Revisar comparación',str(e),parent=self.win)
+            return
         from app import ROOT
         from archivos import raw_reports_folder
         owner.open_collector()
         if not owner.collector or owner.collector.poll() is not None:return
         try:owner.collector.stdin.write(json.dumps(dict(comparacion=ranges,carpeta=str(raw_reports_folder(ROOT)),acceso=access))+'\n');owner.collector.stdin.flush()
         except (OSError,BrokenPipeError):self.message.set('No se pudo iniciar la comparación. Vuelve a intentarlo.');return
+        owner._credential_retry=self.download
         self.job_ranges=ranges;self.running=True;self.validated=False;self.problem='';owner.comparison_job=self;owner.updating=True;owner.update_cancelled=False;owner.update_button.configure(state='disabled',text='COMPARANDO…');self.download_button.configure(state='disabled');self.view_button.configure(state='disabled')
         owner.status.set('Consultando los dos intervalos exactos en Oechsle.');owner.set_progress(0,'0/1 comparación validada · 0%');self.watch()
     def receive(self,line):

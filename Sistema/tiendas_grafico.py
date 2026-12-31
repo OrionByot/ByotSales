@@ -8,6 +8,11 @@ MODES={
     'Variación · Unidades':(True,True),
 }
 
+def variation_sort_key(row):
+    """Negative, zero, positive, unknown; ties resolved by store name."""
+    value=row.get("store_value")
+    return value is None, value if value is not None else 0, str(row["etiqueta"])
+
 def measures(rows,mode):
     delta,units=MODES[mode]
     field,base=('unidades','base_unidades') if units else ('total','base')
@@ -21,7 +26,7 @@ def measures(rows,mode):
             if not row.get('comparable') or not row.get('base_known',True) or row.get(base) is None:continue
             value=row['store_amount']-quant(row[base])
             result.append(dict(row,store_value=value,store_delta=value,store_share=None))
-        return sorted(result,key=lambda r:(r['store_value']>=0,r['store_value'] if r['store_value']<0 else -r['store_value'],str(r['etiqueta'])))
+        return sorted(result,key=variation_sort_key)
     total=sum((r['store_amount'] for r in usable),Decimal(0))
     for row in usable:
         share=row['store_amount']/total if total>0 else None

@@ -3,13 +3,13 @@
   "files": [
     {
       "path": ".github/workflows/windows-build.yml",
-      "size": 2100,
-      "sha256": "ae0b488da83e3a495aad1a50ed8825f36bd230625d2906f03dc56b5d9abcacfa"
+      "size": 2563,
+      "sha256": "2269668b88415c5c6f8adc7842d53e3595c645f50d72adec68284b6f51103656"
     },
     {
       "path": ".gitignore",
-      "size": 377,
-      "sha256": "bb37b3f0e035bff2d83542b37ee203f4f18118a58caa50b886bb4c164ecffcf6"
+      "size": 391,
+      "sha256": "9b61156a3d20e3dc3861bef3cfa86f8f08edf3cff984c37ef1318be98b2e143d"
     },
     {
       "path": "CODE_SIGNING.md",
@@ -33,13 +33,13 @@
     },
     {
       "path": "README.md",
-      "size": 4216,
-      "sha256": "9d4063302dcf0e339618b3989c6f2485f877fc64dac4c52b0b8a251c347158ab"
+      "size": 4770,
+      "sha256": "ce574ea7498b53e1bdac96092e8a6f80403e569533033812f29e9686ecbd0403"
     },
     {
       "path": "Sistema/ACTUALIZACIONES.md",
       "size": 2231,
-      "sha256": "21550708dd34cc5fa0b9cc1017c99f32d88ddede9b08da57989249e5f1cc2e06"
+      "sha256": "0bf79cd0a873e7e7a80ff56af7e28949ec3f0fc22f604531a4bcb8ccefe99214"
     },
     {
       "path": "Sistema/ByotSales.png",
@@ -69,7 +69,7 @@
     {
       "path": "Sistema/actualizaciones.py",
       "size": 22280,
-      "sha256": "736a802c37cfb11bfc26d614886e3eea11992bd9eec447fc33121588907782b1"
+      "sha256": "fe91cfebdbe746c324679bdba0a2b0114e2179912f97ccf40ff53bfc2cbb8b9e"
     },
     {
       "path": "Sistema/analisis_modelo.py",
@@ -88,8 +88,8 @@
     },
     {
       "path": "Sistema/app.py",
-      "size": 71535,
-      "sha256": "3646f9ca4ce2d95b9e1a05d2c56e7b8c09ec1f6159901aa7195c8807ac17d02e"
+      "size": 74183,
+      "sha256": "8469302463d25502e321f98ead139f39a52077893de0a390c96e067e317495c9"
     },
     {
       "path": "Sistema/archivo.mjs",
@@ -158,8 +158,13 @@
     },
     {
       "path": "Sistema/comparar_periodos.py",
-      "size": 20721,
-      "sha256": "32ff755c9e712f1cd7cc35370612b49d261a0725be5dd45214b07847937470c0"
+      "size": 20967,
+      "sha256": "cc3b0006a96a90e75c75bdf0cd30da5a4618dadcd434bc6984cd246fd12ca903"
+    },
+    {
+      "path": "Sistema/credenciales.mjs",
+      "size": 1827,
+      "sha256": "81fbe0ebd63108375feb16c981e7c1f35e3acbfb40e7ca78222b7f32c67228a0"
     },
     {
       "path": "Sistema/cuenta_windows.py",
@@ -173,8 +178,8 @@
     },
     {
       "path": "Sistema/descargar.mjs",
-      "size": 13472,
-      "sha256": "0c61cbfa71b67432897025af84e77f442c5f272db7437200b8a8030af38c45f4"
+      "size": 14619,
+      "sha256": "12a1585899b865498d8cc11aa148ba7ed45d96f6b079247ab26448a929c890a8"
     },
     {
       "path": "Sistema/detalles.py",
@@ -233,8 +238,8 @@
     },
     {
       "path": "Sistema/filtros.py",
-      "size": 1977,
-      "sha256": "b74106686329f52b602efdde41c35e07bbf1be8fa5b03bfaac66ef1607f6ef5a"
+      "size": 2797,
+      "sha256": "f6a09cb8374d42f408c2b9d15ea279cc679d28c17669653d3682c9b37d19fde6"
     },
     {
       "path": "Sistema/filtros_vinculados.py",
@@ -243,8 +248,8 @@
     },
     {
       "path": "Sistema/grafico_scroll.py",
-      "size": 10018,
-      "sha256": "b86a3cf3e5f017fb68e4f7463fe0e1f179965093269bc6488bff364689e9084d"
+      "size": 12744,
+      "sha256": "c3161388b96be27d9f4535453bdf01f663c1f4898e2511b2adf346142217cb62"
     },
     {
       "path": "Sistema/identidad_rtmoda.py",
@@ -258,8 +263,8 @@
     },
     {
       "path": "Sistema/informe_interactivo.py",
-      "size": 7020,
-      "sha256": "c1b3887c8ced75369be3dc38b85e164e87ce708290af5dc5688dcf22fc047f02"
+      "size": 7296,
+      "sha256": "6e8f41ff9878c84822992a26a0b5cf24d94dccc4778719cb70fa9c921ea3fbab"
     },
     {
       "path": "Sistema/instancia.py",
@@ -392,6 +397,11 @@
       "sha256": "442ec060a9f5fb5e2d62e99c8a82c41410178931a3ce2fc035643d88450585a6"
     },
     {
+      "path": "Sistema/renovar_acceso.py",
+      "size": 5742,
+      "sha256": "065d96e1e82399d370e2eefe08a458112a57f320c84ed5927ae495a0a640408d"
+    },
+    {
       "path": "Sistema/report_unpack.js",
       "size": 4722,
       "sha256": "9135db7608519324415303198c5c07059092be0e1d59fef98d1c3267bfffe37a"
@@ -408,8 +418,8 @@
     },
     {
       "path": "Sistema/reporte_motor.js",
-      "size": 75223,
-      "sha256": "6fcfb31c2e4ca28a82e2b325cfac932126cc7fa201cbf92433cbbf5b5b868720"
+      "size": 75198,
+      "sha256": "51917654bd6f3dee82fd2e28408f571286e9d0da1de6d876aab03ba2c42cc81e"
     },
     {
       "path": "Sistema/resumenes.py",
@@ -442,6 +452,16 @@
       "sha256": "474aa00ab56a57ad5406e1e829403df65bfa2ff97d54daeda56203e14d88ec6e"
     },
     {
+      "path": "Sistema/test_credenciales.mjs",
+      "size": 1069,
+      "sha256": "a4a5654307484a9111e2ce8ce1f42d0f5a7899d76851737049af884377e03bfa"
+    },
+    {
+      "path": "Sistema/test_filter_context.py",
+      "size": 1101,
+      "sha256": "98b449a664e28fc156ded139dad75ed0795822c57443fcbd2366027be47a4315"
+    },
+    {
       "path": "Sistema/test_integridad.py",
       "size": 5411,
       "sha256": "619909ba2a3030a04ae3a97180cf8f987cd9c4560209f476702623c728d96032"
@@ -452,9 +472,19 @@
       "sha256": "3a2d71ed8c9be346b170aceb52deaba0052c06645b15e54cf074403799dc5b73"
     },
     {
+      "path": "Sistema/test_renovar_acceso.py",
+      "size": 2273,
+      "sha256": "bd02a5bcceedb95d661098d9c103308a818cd01ff699f5dc5d3a7b2823ae9868"
+    },
+    {
+      "path": "Sistema/test_tiendas_variacion.py",
+      "size": 933,
+      "sha256": "b758189c26834c00ed6510e2ebb07bde564d97ececa3a39b58d408cbea42a1cf"
+    },
+    {
       "path": "Sistema/tiendas_grafico.py",
-      "size": 1517,
-      "sha256": "e68e040862a50522129bba0a37de33932c3f53a874352e5b22d54682d57632d5"
+      "size": 1648,
+      "sha256": "5d96b2a61c4d16a24614d2984494d5e18c7dbb2cce040de48a0940968e39b8de"
     },
     {
       "path": "Sistema/tipos_catalogo.py",
@@ -488,18 +518,18 @@
     },
     {
       "path": "Sistema/visual.py",
-      "size": 115225,
-      "sha256": "461dcced7dc5b9e2e868969eb16c6a62b9539932f8fc0ad50703ecd19ca56bcc"
+      "size": 116989,
+      "sha256": "c6e45e2aa7d218c7883112958bc0efb01d1b06a77c131e00188de28c409549da"
     },
     {
       "path": "WINDOWS-BUILD.md",
-      "size": 4396,
-      "sha256": "917533c8a437ccc38209cbb938f1a80ae9808e29e9718c6c6ef28776029f9568"
+      "size": 4442,
+      "sha256": "fcbca0c4d0b198563f57ece91d443963cb63817f7ab743fdee9b5bc94ddb6bdf"
     },
     {
       "path": "installer/windows-x64/Build.py",
       "size": 5632,
-      "sha256": "55f1f855d1f6be77ef115e5c0b3502381144ab8f411983e0b45cf70180f6c77a"
+      "sha256": "f583865e3c9fe3da88892dcfacde683495a94665d706aebf2aa53439df0119c2"
     },
     {
       "path": "installer/windows-x64/Launcher.cs",
@@ -508,8 +538,8 @@
     },
     {
       "path": "installer/windows-x64/ProcessGuard.cs",
-      "size": 1296,
-      "sha256": "8d444126f81e0a1c6e91baa2dab0e29a23168805e620907ac88e5121a3d45031"
+      "size": 3068,
+      "sha256": "12b5273d41b0ebdceb21dd421c867343446c671e77035657d36d767c16aa7a4b"
     },
     {
       "path": "installer/windows-x64/README-DISTRIBUCION.md",
@@ -518,8 +548,8 @@
     },
     {
       "path": "installer/windows-x64/Setup.cs",
-      "size": 14479,
-      "sha256": "f8f2fce3c2e8d7a24ffe55e593abfa51d0c5428923bb9a90f12429ed3d3999dc"
+      "size": 14926,
+      "sha256": "beed2db81b8fec4613ae09cf53475a862e1731541c1d1c688b87d2e176e65155"
     },
     {
       "path": "installer/windows-x64/Uninstall.cs",
@@ -534,7 +564,7 @@
     {
       "path": "scripts/fetch_runtime.py",
       "size": 6578,
-      "sha256": "348dc1c7bbe3913cb9afd5c51bd7e488e81e63d55d33f32db4a7baad7ab158ec"
+      "sha256": "3cae3d957787bfd222dfab797e29ff70507e350bfc7c562b427275e42a44598d"
     },
     {
       "path": "scripts/runtime-lock.json",
@@ -543,8 +573,8 @@
     },
     {
       "path": "scripts/smoke-windows.ps1",
-      "size": 4741,
-      "sha256": "42a8b0bbfdaed14e7af055706a1281188d2a5077a6882cbacaecc9d56749ea8c"
+      "size": 6475,
+      "sha256": "3e40b69cae9847a167093db333170bf351f2aba22e0ede263d90356575b72ac6"
     },
     {
       "path": "scripts/verify_source.py",

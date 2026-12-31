@@ -50,20 +50,79 @@ def wanted_offset(labels,selected,current,view,step,content,preferred=None,margi
     elif end>current+view:current=end-view
     return max(0,min(maximum,current))
 
+
+class FilterContextLabel(tk.Label):
+    """A compact centered, non-focusable header with a complete hover detail."""
+    def __init__(self,parent,show,hide):
+        super().__init__(parent,text='',width=1,anchor='center',font=('Segoe UI',9,'bold'),
+                         padx=4,pady=2,bd=0,takefocus=False)
+        self._display=show
+        self._hide=hide
+        self._context=[]
+        self._caption=''
+        self._detail=''
+        self._visible=False
+        self._fit_signature=None
+        self._font=Font(root=self,font=self.cget('font'))
+        self.bind('<Configure>',lambda e:self._fit())
+        from detalles import bind_hover
+        bind_hover(self,lambda:self._detail)
+
+    def _fit(self):
+        if not self._visible:return
+        width=self.winfo_width()-12
+        signature=(width,self._caption)
+        if self._fit_signature==signature:return
+        self._fit_signature=signature
+        text=self._caption
+        if width>0 and self._font.measure(text)>width:
+            # Keep all dimensions represented on narrow cards before truncating.
+            from filtros import context_caption
+            compact=[(name,values if len(values)==1 else [values[0]+' +'+str(len(values)-1)]) for name,values in self._context]
+            text=context_caption(compact)
+            if self._font.measure(text)>width:
+                text=' · '.join(name+' '+str(len(values)) if len(values)>1 else values[0] for name,values in self._context)
+            if self._font.measure(text)>width:
+                suffix='…'
+                lo,hi=0,len(text)
+                while lo<hi:
+                    middle=(lo+hi+1)//2
+                    if self._font.measure(text[:middle]+suffix)<=width:lo=middle
+                    else:hi=middle-1
+                text=text[:lo].rstrip()+suffix
+        if self.cget('text')!=text:self.configure(text=text)
+
+    def set_context(self,context,palette):
+        from filtros import context_caption,context_detail
+        self._context=context
+        self._caption=context_caption(context)
+        self._detail=context_detail(context)
+        if self.cget('bg')!=palette['selected'] or self.cget('fg')!=palette['ink']:
+            self.configure(bg=palette['selected'],fg=palette['ink'])
+        if not context:
+            if self._visible:self._hide();self._visible=False
+            if self.cget('text'):self.configure(text='')
+            self._fit_signature=None
+            return
+        if not self._visible:
+            self._visible=True;self._display()
+        self._fit()
+
 class ScrollRank:
     def __init__(self,parent,axis='y',height=275,interactive=True):
         self.axis=axis;self.interactive=interactive;self.active=False;self.on_activate=None
         self.border_bg='white';self.frame=tk.Frame(parent,bg='white',highlightthickness=2,highlightbackground='white',highlightcolor='white')
-        self.frame.columnconfigure(0,weight=1);self.frame.rowconfigure(1,weight=1)
-        self.header=tk.Frame(self.frame,bg='white');self.header.grid(row=0,column=0,columnspan=2,sticky='ew')
+        self.frame.columnconfigure(0,weight=1);self.frame.rowconfigure(2,weight=1)
+        self.header=tk.Frame(self.frame,bg='white');self.header.grid(row=1,column=0,columnspan=2,sticky='ew')
+        self.context=FilterContextLabel(self.frame,lambda:self.context.grid(row=0,column=0,columnspan=2,sticky='ew'),lambda:self.context.grid_remove())
         self.title=tk.Label(self.header,background='white',font=('Segoe UI',11,'bold'),anchor='w',padx=12,pady=8)
         self.title.pack(side='left',fill='x',expand=True)
         self.canvas=tk.Canvas(self.frame,bg='white',height=height,width=220,highlightthickness=0)
-        self.canvas.grid(row=1,column=0,sticky='nsew')
+        self.canvas.grid(row=2,column=0,sticky='nsew')
         self.canvas._byot_card=self;self.frame._byot_card=self
         self.scroll=ttk.Scrollbar(self.frame,orient='vertical' if axis=='y' else 'horizontal',command=self.scrollbar,style='Rank.Vertical.TScrollbar' if axis=='y' else 'Rank.Horizontal.TScrollbar')
         if interactive:
-            self.scroll.grid(row=1,column=1,sticky='ns') if axis=='y' else self.scroll.grid(row=2,column=0,sticky='ew')
+            self.scroll.grid(row=2,column=1,sticky='ns') if axis=='y' else self.scroll.grid(row=3,column=0,sticky='ew')
             self.canvas.configure(**{axis+'scrollcommand':self.scroll.set,axis+'scrollincrement':1})
         self.label_font=Font(root=self.canvas,family='Segoe UI',size=10)
         self.value_font=Font(root=self.canvas,family='Segoe UI',size=10,weight='bold')
@@ -71,10 +130,10 @@ class ScrollRank:
         self.labels=[];self.selected=set();self.preferred=None;self.content=1;self.view=1;self.step=40;self.margin=6
         self.idle=None;self.anim=None;self.goal=None;self.dragging=False;self.signature=None
         if interactive:
-            for widget in (self.frame,self.header,self.title,self.canvas,self.scroll):
+            for widget in (self.frame,self.header,self.title,self.context,self.canvas,self.scroll):
                 widget.bind('<MouseWheel>',self.wheel)
                 widget.bind('<Button-4>',self.wheel);widget.bind('<Button-5>',self.wheel)
-            for widget in (self.frame,self.header,self.title,self.canvas):
+            for widget in (self.frame,self.header,self.title,self.context,self.canvas):
                 widget.bind('<Button-1>',self.activation_click,add='+')
             self.scroll.bind('<ButtonPress-1>',self.drag_start,add='+');self.scroll.bind('<ButtonRelease-1>',self.drag_end,add='+')
         self.frame.bind('<Destroy>',lambda e:self.cancel() if e.widget is self.frame else None,add='+')

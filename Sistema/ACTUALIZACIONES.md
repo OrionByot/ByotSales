@@ -8,7 +8,7 @@ no borrador ni preliminar, superior a la versión actual. La versión 2.10.1 est
 explícitamente aunque sus etiquetas de publicación cambien.
 
 ## Estado actual
-La version 2.11.2 es solo de consulta. No descarga, ejecuta ni propone instalar el instalador
+La version 2.11.3 es solo de consulta. No descarga, ejecuta ni propone instalar el instalador
 2.10.1 ni ningún otro instalador mientras no exista una versión estable con identidad de
 editor verificada independientemente. No se deshabilita Microsoft Defender.
 

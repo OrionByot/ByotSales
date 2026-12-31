@@ -724,7 +724,9 @@ class App:
     def account(self):
         from cuenta_windows import leer
         saved=leer(self.module.id,self.module.legacy and not self.module.carpeta)
-        if not saved:raise ValueError('Configura tu correo y contraseña una sola vez en Descargas diarias → Guardar cuenta en Windows.')
+        if not saved:
+            from renovar_acceso import MissingOechsleAccount
+            raise MissingOechsleAccount('Configura el acceso de Oechsle para esta marca.')
         saved['proveedor']=self.portal_supplier() or self.module.proveedor_codigo
         return saved
 
@@ -853,8 +855,45 @@ class App:
         self.collector_stopping=False
         return True
 
+    def request_credential_renewal(self,kind,retry=None):
+        from renovar_acceso import show_renewal
+        show_renewal(self,kind,retry)
+
+    def handle_credential_failure(self,kind):
+        from renovar_acceso import KINDS
+        if kind not in KINDS or kind=='missing':return False
+        # No retry is started until the user explicitly saves the requested fields.
+        retry=getattr(self,'_credential_retry',None);self._credential_retry=None
+        self.manual_fetch_busy=False;self.updating=False
+        job=getattr(self,'comparison_job',None)
+        if job is not None:
+            self.comparison_job=None;job.running=False
+            if job.win.winfo_exists():
+                job.download_button.configure(state='normal');job.view_button.configure(state='normal')
+                job.message.set('Acceso rechazado. Los reportes anteriores se conservan.')
+        if hasattr(self,'update_button'):self.update_button.configure(state='normal',text='Actualizar Oechsle')
+        if hasattr(self,'update_running_menu'):self.update_running_menu.unpost()
+        if getattr(self,'update_summary',None) is not None:
+            self.refresh_progress(finished=True,interrupted=True);self.update_summary=None
+        from estados import stop_states
+        stop_states(self.db)
+        if hasattr(self,'update_period_states'):self.update_period_states()
+        if hasattr(self,'send_live_view'):self.send_live_view(False)
+        # Force a new browser session after an explicit rejection.
+        if not self.close_idle_collector():self.collector_stopping=True
+        text='Oechsle rechazó el acceso. Los datos anteriores se conservan.'
+        self.status.set(text)
+        if hasattr(self,'account_status'):self.account_status.set('Acceso pendiente de actualizar.')
+        if hasattr(self,'log'):self.log.insert('end',text+'\n');self.log.see('end')
+        self.request_credential_renewal(kind,retry)
+        return True
+
     def _collector_event(self,proc,line):
         if proc is self.collector and getattr(self.root,'_rt_active_panel',None) is self:
+            try:event=json.loads(line)
+            except (ValueError,TypeError):event={}
+            if isinstance(event,dict) and event.get('fin') and self.handle_credential_failure(event.get('acceso_error')):return
+            if isinstance(event,dict) and event.get('fin'):self._credential_retry=None
             self.receive(line)
 
     def _collector_ended(self,proc):
@@ -952,15 +991,21 @@ class App:
         try:
             a=iso(self.fetch_start.get());b=iso(self.fetch_end.get())
             if a>b or (date.fromisoformat(b)-date.fromisoformat(a)).days>365:raise ValueError('Elige de 1 a 366 días por solicitud.')
-            if not self.collector or self.collector.poll() is not None:raise ValueError('Abre la conexión e inicia sesión primero.')
+            access=self.account()
+            if not self.collector or self.collector.poll() is not None or self.collector_stopping:self.open_collector()
+            if not self.collector or self.collector.poll() is not None:return
             from archivos import raw_reports_folder
-            self.collector.stdin.write(json.dumps({'desde':a,'hasta':b,'carpeta':str(raw_reports_folder(ROOT)),'acceso':self.account()})+'\n');self.collector.stdin.flush()
+            self._credential_retry=self.fetch
+            self.collector.stdin.write(json.dumps({'desde':a,'hasta':b,'carpeta':str(raw_reports_folder(ROOT)),'acceso':access})+'\n');self.collector.stdin.flush()
             self.manual_fetch_busy=True
-        except Exception as e:messagebox.showerror('Descarga',str(e))
+        except Exception as e:
+            from renovar_acceso import MissingOechsleAccount
+            if isinstance(e,MissingOechsleAccount):self.request_credential_renewal('missing',self.fetch)
+            else:messagebox.showerror('Descarga',str(e))
 
     def tick(self):
         now=datetime.now()
-        if not self.connection_busy() and self.enabled.get() and now.strftime('%H:%M')==self.hour.get() and self.last_run!=now.date():
+        if not self.connection_busy() and not getattr(self,'credential_dialog',None) and self.enabled.get() and now.strftime('%H:%M')==self.hour.get() and self.last_run!=now.date():
             self.last_run=now.date()
             if hasattr(self,'update_reports'):self.update_reports(scheduled=True)
             else:

@@ -78,8 +78,9 @@ static class Setup {
      Directory.CreateDirectory(Path.GetDirectoryName(dst));File.Copy(src,dst,false);
    }else CopySafe(src,dst);
  }
- static void Install(string migrate){
-   ProcessGuard.RequireClosed(Root,migrate);
+ static void Install(string migrate,bool requestClose=false){
+   if(!requestClose)ProcessGuard.RequireClosed(Root,migrate);
+   else if(!string.IsNullOrWhiteSpace(migrate))ProcessGuard.RequireClosed(migrate);
    string parent=Path.GetDirectoryName(Root);Directory.CreateDirectory(parent);
    string stage=Path.Combine(parent,".rtmoda-stage-"+Guid.NewGuid().ToString("N"));
    string backup=Path.Combine(parent,"ByotSales - respaldo "+DateTime.Now.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,6));
@@ -93,6 +94,7 @@ static class Setup {
      bool reuse=File.Exists(Path.Combine(Root,".runtime-sha256"))&&File.ReadAllText(Path.Combine(Root,".runtime-sha256")).Trim()==Payload.RuntimeHash&&File.Exists(Path.Combine(Root,@"runtime\python\pythonw.exe"))&&File.Exists(Path.Combine(Root,@"runtime\node\node.exe"));
      if(!reuse){ status("Verificando e instalando dependencias...");Extract("RTModa.Runtime.zip",Payload.RuntimeHash,stage);File.WriteAllText(Path.Combine(stage,".runtime-sha256"),Payload.RuntimeHash);}
      File.WriteAllText(Path.Combine(stage,".rtmoda-version"),Payload.Version);
+     if(requestClose)ProcessGuard.RequestCloseTarget(Root,status);
      if(!string.IsNullOrWhiteSpace(migrate)){
        if(!first)throw new Exception("La migracion solo esta disponible en una instalacion nueva.");
        string old=Path.GetFullPath(migrate).TrimEnd('\\'),dest=Path.GetFullPath(Root).TrimEnd('\\');
@@ -149,7 +151,7 @@ static class Setup {
  }
  [STAThread] static int Main(string[] args){
   try{
-   if(args.Length>=2&&args[0]=="--test-install"){TestRoot(args[1]);Install(args.Length==3?args[2]:null);return 0;}
+   if(args.Length>=2&&(args[0]=="--test-install"||args[0]=="--test-install-close")){TestRoot(args[1]);Install(args.Length==3?args[2]:null,args[0]=="--test-install-close");return 0;}
    if(!Environment.Is64BitOperatingSystem||Environment.OSVersion.Version.Major<10)throw new Exception("Esta version requiere Windows 10/11 de 64 bits.");
    Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
    var form=new Form{Text="ByotSales | Instalador",Width=590,Height=390,StartPosition=FormStartPosition.CenterScreen,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,BackColor=Color.White,Font=new Font("Segoe UI",10)};
@@ -157,11 +159,11 @@ static class Setup {
    var details=new Label{Text="Version "+Payload.Version+"  |  Windows x64\nPython y Node.js verificados (incluidos o por descarga).\nTus bases de datos, informes y preferencias se conservan.\nDestino: "+Root,Left=27,Top=80,Width=525,Height=100};
    var choose=new Button{Text="Importar datos anteriores (opcional)",Left=26,Top=180,Width=320,Height=38,Enabled=!File.Exists(Path.Combine(Root,".rtmoda-version"))};
    string migration=null;choose.Click+=(s,e)=>{using(var f=new FolderBrowserDialog()){f.Description="Selecciona la carpeta anterior de RT Moda / ByotSales";if(f.ShowDialog()==DialogResult.OK){migration=f.SelectedPath;choose.Text="Datos anteriores seleccionados";}}};
-   var msg=new Label{Left=27,Top=228,Width=525,Height=52,Text="Instalar no requiere cerrar otras copias. Cierra la copia elegida solo si vas a actualizarla o migrar sus datos."};
-   var go=new Button{Text=title.Text,Left=345,Top=289,Width=205,Height=44,BackColor=Color.FromArgb(20,91,150),ForeColor=Color.White,FlatStyle=FlatStyle.Flat}; 
+   var msg=new Label{Left=27,Top=228,Width=525,Height=52,Text="El actualizador cerrara de forma segura solo esta instalacion. Al terminar podras abrir ByotSales. No detendra operaciones en curso ni otras copias."};
+   var go=new Button{Text=title.Text,Left=345,Top=289,Width=205,Height=44,BackColor=Color.FromArgb(20,91,150),ForeColor=Color.White,FlatStyle=FlatStyle.Flat};
    var close=new Button{Text="Cancelar",Left=230,Top=289,Width=105,Height=44};
    bool busy=false,installed=false;form.FormClosing+=(s,e)=>{if(busy)e.Cancel=true;};
-   close.Click+=(s,e)=>form.Close();go.Click+=(s,e)=>{if(installed){try{Process.Start(Path.Combine(Root,"ByotSales.exe"));form.Close();}catch(Exception ex){MessageBox.Show(ex.Message);}return;}busy=true;go.Enabled=false;close.Enabled=false;choose.Enabled=false;status=t=>form.Invoke((Action)(()=>{msg.Text=t;}));new Thread(()=>{try{Install(migration);form.Invoke((Action)(()=>{busy=false;installed=true;go.Text="Abrir ByotSales";go.Enabled=true;close.Enabled=true;close.Text="Cerrar";msg.Text="Listo. Accesos directos verificados en el escritorio y menu Inicio.";}));}catch(Exception ex){form.Invoke((Action)(()=>{busy=false;go.Enabled=true;close.Enabled=true;choose.Enabled=!File.Exists(Path.Combine(Root,".rtmoda-version"));msg.Text=ex.Message;}));}}){IsBackground=true}.Start();};
+   close.Click+=(s,e)=>form.Close();go.Click+=(s,e)=>{if(installed){try{Process.Start(Path.Combine(Root,"ByotSales.exe"));form.Close();}catch(Exception ex){MessageBox.Show(ex.Message);}return;}busy=true;go.Enabled=false;close.Enabled=false;choose.Enabled=false;status=t=>form.Invoke((Action)(()=>{msg.Text=t;}));new Thread(()=>{try{Install(migration,true);form.Invoke((Action)(()=>{busy=false;installed=true;go.Text="Abrir ByotSales";go.Enabled=true;close.Enabled=true;close.Text="Cerrar";msg.Text="Listo. Accesos directos verificados en el escritorio y menu Inicio.";}));}catch(Exception ex){form.Invoke((Action)(()=>{busy=false;go.Enabled=true;close.Enabled=true;choose.Enabled=!File.Exists(Path.Combine(Root,".rtmoda-version"));msg.Text=ex.Message;}));}}){IsBackground=true}.Start();};
    form.Controls.AddRange(new Control[]{title,details,choose,msg,go,close});Application.Run(form);return 0;
   }catch(Exception ex){if(testing)Console.Error.WriteLine(ex);else MessageBox.Show(ex.Message,"ByotSales");return 1;}
  }

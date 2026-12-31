@@ -10,6 +10,7 @@ import {LivePreview} from './vista.mjs';
 import {requestedTasks} from './solicitud.mjs';
 import {browserRuntime,browserExecutable} from './entorno.mjs';
 import {keepEmptyReport,informationWindow} from './dialogos.mjs';
+import {classifyCredentialError,CredentialRejected,isCredentialRejected,credentialEvent} from './credenciales.mjs';
 const {chromium}=browserRuntime();
 const tell=(mensaje,extra={})=>process.stdout.write(JSON.stringify({mensaje,...extra})+'\n');
 let stage='Abriendo Oechsle',stageStart=Date.now(),stopping=false,busy=false,dayContext='',activeTask=null;
@@ -36,10 +37,24 @@ async function login(access){
     await page.locator('#username').fill(access.usuario);
     await page.locator('#password').fill(access.clave);
     await page.getByRole('button',{name:'Ingresar',exact:true}).click();
-    await menu.waitFor({state:'visible',timeout:60000});
+    // Recognize rejection only from visible sign-in feedback, not a timeout or network error.
+    const deadline=Date.now()+60000;
+    while(Date.now()<deadline){
+      if(await menu.isVisible())break;
+      const here=new URL(page.url());
+      if(here.protocol==='https:'&&here.hostname==='ssoinretail.bbr.cl'&&here.pathname.startsWith('/auth/realms/ifh/')){
+        const feedback=page.locator('#input-error,#kc-feedback-text,.alert-error,[role=alert]').filter({visible:true});
+        for(const element of await feedback.all()){
+          const kind=classifyCredentialError(await element.innerText().catch(()=>''));
+          if(kind)throw new CredentialRejected(kind);
+        }
+      }
+      await page.waitForTimeout(250);
+    }
+    if(!await menu.isVisible())throw Error('Acceso no confirmado');
     authenticated=true;
     tell('Acceso automático confirmado. Preparando los reportes.');
-  }catch(e){throw Error('No se pudo iniciar sesión automáticamente. Revisa la cuenta guardada, la conexión o una posible verificación adicional de Oechsle.');}
+  }catch(e){if(isCredentialRejected(e))throw e;throw Error('No se pudo iniciar sesión automáticamente. Revisa la cuenta guardada, la conexión o una posible verificación adicional de Oechsle.');}
   await clearAnnouncements();
 }
 async function clearAnnouncements(){return closeAnnouncements(page,{onClose:n=>tell(`Cerrando anuncio informativo ${n} de Oechsle…`)});}
@@ -158,6 +173,7 @@ try{
           }
           catch(e){
             if(stopping)break;
+            if(isCredentialRejected(e))throw e;
             const exportDialog=page.locator('.v-window').filter({visible:true}).filter({has:page.locator('.v-window-header').filter({hasText:/^Formato de Descarga$/})});
             if(await exportDialog.count()===1)await exportDialog.getByRole('button',{name:/^cancelar$/i}).click({timeout:3000}).catch(()=>{});
             const ready=exportWindow(page,'Descargar Archivo');
@@ -170,14 +186,14 @@ try{
               try{
                 await page.getByRole('button',{name:'Refrescar',exact:true}).click({timeout:5000});
                 await login(access);continue;
-              }catch{}
+              }catch(retryError){if(isCredentialRejected(retryError))throw retryError;}
             }
             failed++;tell('No se actualizó '+day+' en «'+stage+'»: '+e.message+'. Se conserva la versión anterior.',{periodo:task,estado:'Error'});if(/proveedor/i.test(e.message))throw Error('No se puede continuar sin confirmar el proveedor de esta marca.');break;
           }
         }
       }
       tell(stopping?'Actualización detenida. Se conservan los reportes ya validados.':`Descarga terminada: ${ok} archivos enviados a validación, ${noData} consultas sin datos en Oechsle, ${failed} consultas con error.`,{fin:true});
-    }catch(e){tell('Descarga detenida: '+e.message+' Revisa la sesión y los filtros. Los datos anteriores se conservan.',{fin:true});}
+    }catch(e){const auth=credentialEvent(e);if(auth)tell('Oechsle rechazó el acceso. Los datos anteriores se conservan.',auth);else tell('Descarga detenida: '+e.message+' Revisa la sesión y los filtros. Los datos anteriores se conservan.',{fin:true});}
     finally{busy=false;dayContext='';activeTask=null;}
   }
 }finally{live.close();clearInterval(heartbeat);process.stdin.destroy();await browser.close();}

@@ -238,7 +238,8 @@ def visual_class(base):
         bar.configure(command=lambda *args:(self.deactivate_rank_scroll(),self.dashboard_anchor.forget(),self.dashboard_scroll.yview(*args)))
         self.dashboard_scroll.bind('<Configure>',lambda e:self.dashboard_scroll.itemconfigure(board_id,width=e.width))
         for col in range(3):board.columnconfigure(col,weight=1,uniform='dashboard-columns')
-        cards=ttk.Frame(board);cards.grid(row=0,column=0,columnspan=3,sticky='ew',padx=6,pady=(0,6));self.cards={};self.comparison_canvases={};self.card_widgets={}
+        cards=ttk.Frame(board);cards.grid(row=0,column=0,columnspan=3,sticky='ew',padx=6,pady=(0,6));self.cards={};self.comparison_canvases={};self.card_widgets={};self.summary_context={}
+        from grafico_scroll import FilterContextLabel
         self.share_remainder=tk.StringVar(value='Importe restante: —');self.cards['price']=tk.StringVar(value='—')
         for idx,key in enumerate(('sales','units','price' if self.excel_comercial else 'share','coverage')):
             card=tk.Frame(cards,bg='white',highlightbackground='#dce3ec',highlightthickness=1)
@@ -246,7 +247,9 @@ def visual_class(base):
             self.card_widgets[key]=card;tk.Frame(card,bg=BLUE,height=3).pack(fill='x')
             self.cards[key]=tk.StringVar(value='—')
             canvas=tk.Canvas(card,bg='white',height=166,highlightthickness=0);canvas.pack(fill='both',expand=True)
-            self.comparison_canvases[key]=canvas;canvas.bind('<Configure>',lambda e:self.draw_comparisons())
+            self.comparison_canvases[key]=canvas;canvas.bind('<Configure>',lambda e,key=key:self.draw_comparison_card(key))
+            badge=FilterContextLabel(card,lambda key=key,canvas=canvas:self.summary_context[key].pack(fill='x',before=canvas),lambda key=key:self.summary_context[key].pack_forget())
+            self.summary_context[key]=badge
         def fit_cards(event):
             columns=2 if event.width<1000 else 4
             if getattr(self,'_summary_columns',None)==columns:return
@@ -257,6 +260,9 @@ def visual_class(base):
         from detalles import bind_card,kpi_details
         for key,card in self.card_widgets.items():
             bind_card(card,lambda key=key:self.kpi_popup(key),on_configure=self.configure_participation if key=='share' else None)
+            bind_hover_badge=self.summary_context[key]
+            from detalles import bind_hover
+            bind_hover(bind_hover_badge,lambda key=key:self.summary_context[key]._detail)
         self.panel_note=tk.StringVar();note=ttk.Label(board,textvariable=self.panel_note,foreground=MUTED,font=('Segoe UI',10),wraplength=1100);note.grid(row=1,column=0,columnspan=3,sticky='ew',padx=6,pady=(0,5));note.bind('<Configure>',lambda e:note.configure(wraplength=max(250,self.dashboard_scroll.winfo_width()-25)))
         from detalles import bind_hover
         bind_hover(note,lambda:kpi_details(getattr(self,'kpis',{}),'price')[1]+('' if self.excel_comercial else '\n\n'+kpi_details(getattr(self,'kpis',{}),'income')[1]))
@@ -271,7 +277,9 @@ def visual_class(base):
         self.store_view_box.bind('<<ComboboxSelected>>',lambda e:self.store_metric_changed())
         from keyboard_nav import bind_metric_selector
         bind_metric_selector(self.store_view_box,stores.canvas)
-        self.canvas=tk.Canvas(board,bg='white',height=315,highlightthickness=0);self.canvas.grid(row=4,column=0,columnspan=2,sticky='nsew',padx=6,pady=(0,8))
+        trend_card=tk.Frame(board,bg='white');trend_card.grid(row=4,column=0,columnspan=2,sticky='nsew',padx=6,pady=(0,8))
+        self.canvas=tk.Canvas(trend_card,bg='white',height=315,highlightthickness=0);self.canvas.pack(fill='both',expand=True)
+        self.trend_context=FilterContextLabel(trend_card,lambda:self.trend_context.pack(fill='x',before=self.canvas),lambda:self.trend_context.pack_forget())
         self.create_graph_switch(self.canvas,'tendencia')
         from escala_visual import install_scale
         self.curve_scale=install_scale(self.canvas,self.curve_grain,self.refresh_curve)
@@ -297,7 +305,7 @@ def visual_class(base):
         for rank in self.rank_scrollers.values():
             rank.outer_scroll=scroll_dashboard
             if rank.interactive:rank.on_activate=self.activate_rank_scroll
-        internal={w for rank in self.rank_scrollers.values() if rank.interactive for w in (rank.frame,rank.header,rank.title,rank.canvas,rank.scroll)}
+        internal={w for rank in self.rank_scrollers.values() if rank.interactive for w in (rank.frame,rank.header,rank.title,rank.context,rank.canvas,rank.scroll)}
         def bind_dashboard_scroll(widget):
             if widget not in internal and widget.winfo_class() not in ('TCombobox','TEntry','Entry','Text','TScrollbar'):
                 widget.bind('<MouseWheel>',scroll_dashboard,add='+')
@@ -866,10 +874,20 @@ def visual_class(base):
             return
         if draw:self.draw_trend()
 
-    def draw_comparisons(self):
+    def active_card_context(self,dimension=None):
+        from filtros import card_filter_context
+        return card_filter_context({key:var.get() for key,var in self.filters.items()},dimension)
+
+    def draw_comparison_card(self,key):
         from panel import draw_summary
-        for key,c in getattr(self,'comparison_canvases',{}).items():
-            draw_summary(c,key,getattr(self,'kpis',{}))
+        canvas=getattr(self,'comparison_canvases',{}).get(key)
+        if canvas is not None:draw_summary(canvas,key,getattr(self,'kpis',{}))
+
+    def draw_comparisons(self):
+        if hasattr(self,'summary_context'):
+            context=self.active_card_context()
+            for badge in self.summary_context.values():badge.set_context(context,self.active_palette)
+        for key in getattr(self,'comparison_canvases',{}):self.draw_comparison_card(key)
 
     def draw_variance(self):
         view=getattr(self,'delta_view',None)
@@ -943,10 +961,12 @@ def visual_class(base):
         rows=self.chart_rows('tienda')
         if variation:
             rows=[dict(r,store_value=(r[field]-r[base]) if r.get(field) is not None and r.get(base) is not None and r.get('comparable') and r.get('current_known',True) and r.get('base_known',True) else None) for r in rows]
-            rows.sort(key=lambda r:(r['store_value'] is None,r['store_value']>=0 if r['store_value'] is not None else True,r['store_value'] if r.get('store_value') is not None and r['store_value']<0 else -(r.get('store_value') or 0),str(r['etiqueta'])))
+            from tiendas_grafico import variation_sort_key
+            rows.sort(key=variation_sort_key)
         title='Tiendas · '+('Variación · ' if variation else '')+SHORT[self.chart_metrics['tienda']]
         if self.price_with_igv and field=='precio_medio':title+=' con IGV'
         card.theme(self.active_palette,f'{len(rows)} '+('tienda' if len(rows)==1 else 'tiendas'))
+        card.context.set_context(self.active_card_context('tienda'),self.active_palette)
         w=max(220,c.winfo_width());h=max(150,c.winfo_height())
         step=(w-12)/max(1,len(rows));content=w
         card.layout([str(r['etiqueta']) for r in rows],self.filters['tienda'].selected,step,content,h,self._last_chart_selection.get('tienda'))
@@ -985,6 +1005,7 @@ def visual_class(base):
             c.create_text(x,bottom+15,text=name,width=max(22,step-5),anchor='n',fill=MUTED,font=card.small_font)
 
     def draw_trend(self):
+        if hasattr(self,'trend_context'):self.trend_context.set_context(self.active_card_context(),self.active_palette)
         c=self.canvas;c.delete('all');w=max(c.winfo_width(),430);h=max(c.winfo_height(),95);rows=getattr(self,'trend_results',getattr(self,'results',[]))
         custom=getattr(self,'is_custom_comparison',lambda:False)()
         annual=any(r.get('historico_anual') for r in rows)
@@ -1045,6 +1066,7 @@ def visual_class(base):
         caption=f'{len(rows)} {group} \u00b7 '+SHORT[self.chart_metrics[key]]
         if self.price_with_igv and field=='precio_medio':caption+=' con IGV'
         card.theme(self.active_palette,caption)
+        card.context.set_context(self.active_card_context(key),self.active_palette)
         w=max(c.winfo_width(),180);h=max(c.winfo_height(),1);step=max(36,card.value_font.metrics('linespace')+16) if not custom else 49
         card.layout([str(r['etiqueta']) for r in rows],self.filters[key].selected,step,len(rows)*step+12,w,self._last_chart_selection.get(key))
         targets=[];bind_bars(c,targets,metric=field,show_growth=True,on_select=lambda label:self.chart_filter(key,label),excel_comercial=self.excel_comercial)
@@ -1304,7 +1326,11 @@ def visual_class(base):
             self.set_progress(100,'Reporte listo · sin consultas pendientes')
             messagebox.showinfo('Reporte listo','El nivel de detalle elegido ya está guardado y validado. Activa «Revisar también todos los días guardados» si quieres volver a consultarlo en Oechsle.',parent=self.root);return
         try:access=self.account()
-        except Exception as e:self.status.set(str(e));return
+        except Exception as e:
+            from renovar_acceso import MissingOechsleAccount
+            if isinstance(e,MissingOechsleAccount):self.request_credential_renewal('missing',lambda:self.update_reports(scheduled=scheduled))
+            else:self.status.set(str(e))
+            return
         # Fija el tamaño elegido por el usuario antes de cambiar mensajes o botones.
         if self.root.state()=='normal':self.root.geometry(self.root.geometry())
         self.open_collector()
@@ -1317,6 +1343,7 @@ def visual_class(base):
         try:
             self.collector.stdin.write(json.dumps({'dias':missing,'periodos':monthly,'verificar':sorted(plan['guardados']&set(missing)),'carpeta':folder,'acceso':access,'comparar_periodos':custom or historic})+'\n');self.collector.stdin.flush()
         except (OSError,BrokenPipeError):self.status.set('No se pudo iniciar la conexión. Vuelve a abrir Oechsle.');return
+        self._credential_retry=lambda:self.update_reports(scheduled=scheduled)
         self.update_summary={'esperados':set(missing),'validados':set(),'cambios':set(),'desde':plan['desde'],'hasta':plan['hasta'],'guardados':len(plan['guardados']-set(missing)),'sin_datos':set(plan['sin_datos'])-set(missing)}
         self.update_summary.update(meses_esperados={(r['inicio'],r['fin']) for r in monthly},meses_validados=set(),meses_cambios=set())
         if custom:self.update_summary['comparacion']=chosen_ranges

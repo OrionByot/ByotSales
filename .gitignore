@@ -33,3 +33,4 @@ dist/
 # Private catalog backups
 *.byotsales-catalogo.json
 *.byotsales-catalogo.xlsx
+datos-prueba/

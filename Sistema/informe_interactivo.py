@@ -54,7 +54,11 @@ def _report_data(db,start,end,grain,filters=None,months=None,history_years=0):
 
 def pack_payload(data):
     raw=json.dumps(data,ensure_ascii=False,allow_nan=False,separators=(',',':')).encode('utf-8')
-    compressed=base64.b64encode(gzip.compress(raw,compresslevel=9,mtime=0))
+    # Level 7 is close to level 9's size but far faster on daily-report payloads.
+    # Keep maximum compression for large reports near the mobile size ceiling.
+    compressed=base64.b64encode(gzip.compress(raw,compresslevel=7,mtime=0))
+    if len(compressed)>=8_000_000:
+        compressed=base64.b64encode(gzip.compress(raw,compresslevel=9,mtime=0))
     if len(compressed)<len(raw):return 'gzip-base64',compressed.decode('ascii')
     payload=raw.decode('utf-8').replace('&','\\u0026').replace('<','\\u003c').replace('>','\\u003e').replace('\u2028','\\u2028').replace('\u2029','\\u2029')
     return 'json',payload

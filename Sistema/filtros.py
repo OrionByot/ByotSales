@@ -35,3 +35,21 @@ def sql_filters(filters,args):
         if values:
             clause+=' AND '+dimension_expr(col)+' IN ('+','.join('?' for _ in values)+')';args.extend(values)
     return clause
+
+# Labels describe the data in the card, not the selection inside its own dimension.
+FILTER_LABELS = {
+    'tienda':'Tienda', 'linea':'Línea', 'modelo':'Modelo', 'color':'Color',
+    'talla':'Talla', 'temporada':'Temporada', 'sku_padre':'Familia de producto',
+    'familia':'Familia de estilo', 'categoria':'Categoría',
+}
+
+def card_filter_context(filters, dimension=None):
+    """Ordered (dimension label, values) for constraints applied to this card."""
+    return [(label, values) for key,label in FILTER_LABELS.items()
+            if key != dimension and (values := filter_values((filters or {}).get(key)))]
+
+def context_caption(context):
+    return ' · '.join(' / '.join(values) for _,values in context)
+
+def context_detail(context):
+    return '\n'.join(label+': '+', '.join(values) for label,values in context)

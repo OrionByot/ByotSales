@@ -329,7 +329,7 @@
  function drawCharts(){for(const [key,{graph,toggle,infoButton}] of Object.entries(charts)){
   const stores=key==='tienda',delta=stores&&storeVariation,metric=chartMetric[key],field=metricField(metric),base=metricBase(metric),price=metric==='precio';
   let all=chartRows(key,field);
-  if(delta)all=all.sort((a,b)=>{const x=a.comparable&&a[base]!=null&&a[field]!=null?a[field]-a[base]:null,y=b.comparable&&b[base]!=null&&b[field]!=null?b[field]-b[base]:null;return (x==null)-(y==null)||(x!=null&&y!=null?((x>=0)-(y>=0)||(x<0?x-y:y-x)):0)||String(a.etiqueta).localeCompare(String(b.etiqueta));});
+  if(delta)all=all.sort((a,b)=>{const x=a.comparable&&a[base]!=null&&a[field]!=null?a[field]-a[base]:null,y=b.comparable&&b[base]!=null&&b[field]!=null?b[field]-b[base]:null;return (x==null)-(y==null)||(x!=null&&y!=null?(x-y):0)||String(a.etiqueta).localeCompare(String(b.etiqueta));});
   const scrollTop=graph.scrollTop,scrollLeft=graph.scrollLeft;
   const rows=all,total=price?null:all.reduce((acc,r)=>acc+Number(r[field]||0),0);
   graph.replaceChildren();infoButton.hidden=true;if(!rows.length){add(graph,'div',delta?'Sin datos comparables para calcular la variación.':'Sin datos para los filtros elegidos.','empty');continue;}
