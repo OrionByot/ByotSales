@@ -33,8 +33,8 @@
     },
     {
       "path": "README.md",
-      "size": 4770,
-      "sha256": "ce574ea7498b53e1bdac96092e8a6f80403e569533033812f29e9686ecbd0403"
+      "size": 4746,
+      "sha256": "a75da6429a41d2d3353056852eb3b76e9282ae4f6985d0ee297d206f9195a6c2"
     },
     {
       "path": "Sistema/ACTUALIZACIONES.md",
@@ -523,8 +523,8 @@
     },
     {
       "path": "WINDOWS-BUILD.md",
-      "size": 4442,
-      "sha256": "fcbca0c4d0b198563f57ece91d443963cb63817f7ab743fdee9b5bc94ddb6bdf"
+      "size": 4532,
+      "sha256": "f24480681d4fd89c053513c130df39eabf7d645d08cef86449e5ba39e08a3d08"
     },
     {
       "path": "installer/windows-x64/Build.py",
